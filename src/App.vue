@@ -6,9 +6,12 @@ import RouteProgressBar from './components/RouteProgressBar.vue';
 import PwaUpdateToast from './components/PwaUpdateToast.vue';
 import { useAuthStore } from './stores/auth';
 import { api } from './services/api';
-import { onMounted, onUnmounted } from 'vue';
+import { defineAsyncComponent, onMounted, onUnmounted } from 'vue';
 import { useDarkMode } from './composables/useDarkMode';
 import { useInstallPrompt } from './composables/useInstallPrompt';
+
+const isDev = import.meta.env.DEV;
+const DevDataToggle = isDev ? defineAsyncComponent(() => import('./dev/DevDataToggle.vue')) : null;
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -56,12 +59,13 @@ onUnmounted(() => {
   <main id="conteudo" tabindex="-1" class="app-main bg-background text-foreground">
     <RouterView v-slot="{ Component }">
       <Transition name="page">
-        <component :is="Component" :key="route.path" />
+        <component :is="Component" :key="isDev ? `${route.path}?data=${route.query.data ?? ''}` : route.path" />
       </Transition>
     </RouterView>
   </main>
   <BottomTabBar v-if="auth.user" />
   <PwaUpdateToast />
+  <DevDataToggle v-if="DevDataToggle" />
 </template>
 
 <style scoped>

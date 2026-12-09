@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { airLevel, bandPercent, formatReadingAge, levelStops, overallAirLevel, AIR_METRICS } from '@/utils/air-quality';
-import type { AirQualityReading } from '@/types/air-quality';
+import { airLevel, bandPercent, buildHourlySlots, formatReadingAge, levelStops, overallAirLevel, AIR_METRICS } from '@/utils/air-quality';
+import type { AirQualityHistoryPoint, AirQualityReading } from '@/types/air-quality';
 
 function reading(overrides: Partial<AirQualityReading> = {}): AirQualityReading {
   return {
@@ -104,5 +104,34 @@ describe('bands and gradient stops', () => {
 
   it('has no stops for a metric without reference', () => {
     expect(levelStops('pm1Ugm3')).toEqual([]);
+  });
+});
+
+function historyPoint(measuredAt: string): AirQualityHistoryPoint {
+  return { ...reading({ measuredAt }), co2PpmMax: 500, pm25Ugm3Max: 8, samples: 6 };
+}
+
+describe('buildHourlySlots', () => {
+  it('returns an empty array for empty input', () => {
+    expect(buildHourlySlots([])).toEqual([]);
+  });
+
+  it('inserts null slots for missing hours between readings', () => {
+    const p1 = historyPoint('2026-11-03T10:00:00.000Z');
+    const p2 = historyPoint('2026-11-03T12:00:00.000Z');
+    const slots = buildHourlySlots([p1, p2]);
+    expect(slots).toHaveLength(3);
+    expect(slots[0].point).toEqual(p1);
+    expect(slots[1].point).toBeNull();
+    expect(slots[2].point).toEqual(p2);
+  });
+
+  it('skips gap expansion when timestamps are invalid or span more than a year', () => {
+    const p1 = historyPoint('2024-01-01T00:00:00.000Z');
+    const p2 = historyPoint('2026-11-03T00:00:00.000Z');
+    expect(buildHourlySlots([p1, p2])).toHaveLength(2);
+
+    const invalid = historyPoint('not-a-date');
+    expect(buildHourlySlots([invalid])).toHaveLength(1);
   });
 });

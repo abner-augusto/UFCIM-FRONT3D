@@ -1,7 +1,14 @@
 <script setup lang="ts">
+import { formatPercent } from '@/utils/report-format';
+
 defineProps<{
   data: Array<{ hour: string; occupancyRate: number }>;
 }>();
+
+function clampedRate(rate: number): number {
+  if (!Number.isFinite(rate)) return 0;
+  return Math.min(100, Math.max(0, rate));
+}
 
 // Inline DOM style bindings, so CSS tokens + color-mix resolve directly.
 function opacity(rate: number): string {
@@ -22,7 +29,7 @@ function color(rate: number): string {
 
 <template>
   <div class="heatmap-container">
-    <div v-if="data.length" class="heatmap-bars">
+    <div v-if="data.length" class="heatmap-bars" :class="{ 'heatmap-bars--dense': data.length > 8 }">
       <div
         v-for="h in data"
         :key="h.hour"
@@ -31,12 +38,12 @@ function color(rate: number): string {
         <div
           class="heatbar-fill"
           :style="{
-            height: h.occupancyRate + '%',
+            height: clampedRate(h.occupancyRate) + '%',
             background: opacity(h.occupancyRate),
             borderColor: color(h.occupancyRate),
           }"
         />
-        <span class="sr-only">{{ h.hour }}: {{ h.occupancyRate.toFixed(1) }}% de ocupação</span>
+        <span class="sr-only">{{ h.hour }}: {{ formatPercent(h.occupancyRate) }} de ocupação</span>
         <span class="heatbar-label" aria-hidden="true">{{ h.hour.slice(0, 2) }}h</span>
       </div>
     </div>
@@ -88,6 +95,13 @@ function color(rate: number): string {
   color: var(--muted-foreground);
   margin-top: 4px;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 479px) {
+  .heatmap-bars--dense .heatbar:nth-child(even) .heatbar-label {
+    visibility: hidden;
+  }
 }
 
 .heatmap-empty {

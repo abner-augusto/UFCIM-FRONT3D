@@ -6,6 +6,7 @@ import { api } from '@/services/api';
 import type { SpaceReportData } from '@/types/report';
 import type { Summary } from '@/types/report';
 import SpaceReportHeader from '@/components/reports/SpaceReportHeader.vue';
+import SpaceReportHeaderSkeleton from '@/components/reports/SpaceReportHeaderSkeleton.vue';
 import OccupancySummary from '@/components/reports/OccupancySummary.vue';
 import DailyOccupancyChart from '@/components/reports/DailyOccupancyChart.vue';
 import HourlyHeatmap from '@/components/reports/HourlyHeatmap.vue';
@@ -124,21 +125,7 @@ const todayStr = computed(() => campusISODate());
     </header>
 
     <SpaceReportHeader v-if="report" :space="report.space" :range="report.range" />
-    <div v-else-if="loading" class="space-report-header-skeleton" aria-hidden="true">
-      <div class="header-info flex-1">
-        <div class="flex h-[1.8rem] items-center">
-          <Skeleton class="h-5 w-52 rounded" />
-        </div>
-        <div class="mt-[0.15rem] flex h-[1.23rem] items-center">
-          <Skeleton class="h-3 w-44 rounded" />
-        </div>
-      </div>
-      <div class="header-range-skeleton">
-        <Skeleton class="h-3 w-14 rounded" />
-        <Skeleton class="h-3 w-32 rounded" />
-        <Skeleton class="h-3 w-12 rounded" />
-      </div>
-    </div>
+    <SpaceReportHeaderSkeleton v-else-if="loading" />
 
     <section class="filter-row">
       <div class="presets">
@@ -194,7 +181,10 @@ const todayStr = computed(() => campusISODate());
     <p v-else-if="errorMsg" class="state-error">{{ errorMsg }}</p>
 
     <template v-else-if="report">
-      <OccupancySummary :summary="adaptedSummary" />
+      <OccupancySummary
+        :summary="adaptedSummary"
+        :third-card="{ label: 'Usuários distintos', value: report.summary.distinctUsersWhoReserved }"
+      />
 
       <section class="report-section">
         <h2>Ocupação por dia</h2>
@@ -321,27 +311,6 @@ const todayStr = computed(() => campusISODate());
 
 .state-error {
   color: var(--destructive);
-}
-
-.space-report-header-skeleton {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 1.25rem;
-}
-
-.header-range-skeleton {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  background: var(--muted);
-  border-radius: 8px;
-  padding: 0.55rem 0.75rem;
 }
 
 .report-skeleton {

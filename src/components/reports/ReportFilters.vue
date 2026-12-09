@@ -87,9 +87,9 @@ function applyFilters() {
 }
 
 .filter-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+  align-items: end;
   gap: 0.75rem;
 }
 
@@ -97,8 +97,7 @@ function applyFilters() {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  min-width: 140px;
-  flex: 1;
+  min-width: 0;
 }
 
 .filter-group label {
@@ -110,6 +109,9 @@ function applyFilters() {
 }
 
 .filter-input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 0.5rem 0.6rem;
   border: 1px solid var(--input);
   border-radius: 8px;
@@ -127,7 +129,7 @@ function applyFilters() {
 .filter-actions {
   display: flex;
   align-items: flex-end;
-  flex-shrink: 0;
+  justify-content: flex-end;
 }
 
 .btn-apply {

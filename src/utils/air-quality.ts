@@ -1,4 +1,4 @@
-import type { AirQualityReading } from '@/types/air-quality';
+import type { AirQualityHistoryPoint, AirQualityReading } from '@/types/air-quality';
 
 /**
  * Air quality bands for the room popup. They come from indoor-air references,
@@ -152,4 +152,25 @@ export function levelStops(metric: AirMetricKey): LevelStop[] {
     { value: (good + moderate) / 2, level: 'moderate' },
     { value: moderate, level: 'poor' },
   ];
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+const MAX_HOURLY_SLOTS = 24 * 366;
+
+export interface HourlyAirQualitySlot {
+  at: number;
+  point: AirQualityHistoryPoint | null;
+}
+
+export function buildHourlySlots(points: AirQualityHistoryPoint[]): HourlyAirQualitySlot[] {
+  if (!points.length) return [];
+  const byHour = new Map(points.map((p) => [new Date(p.measuredAt).getTime(), p]));
+  const first = new Date(points[0].measuredAt).getTime();
+  const last = new Date(points[points.length - 1].measuredAt).getTime();
+  if (!Number.isFinite(first) || !Number.isFinite(last) || (last - first) / HOUR_MS > MAX_HOURLY_SLOTS) {
+    return points.map((point) => ({ at: new Date(point.measuredAt).getTime(), point }));
+  }
+  const slots: HourlyAirQualitySlot[] = [];
+  for (let at = first; at <= last; at += HOUR_MS) slots.push({ at, point: byHour.get(at) ?? null });
+  return slots;
 }

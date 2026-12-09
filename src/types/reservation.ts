@@ -187,6 +187,7 @@ export const PURPOSE_OPTIONS = [
 
 export const PURPOSE_LABELS: Record<string, string> = {
   class: 'Aula',
+  study: 'Estudo',
   group_study: 'Estudo',
   meeting: 'Reunião',
   event: 'Evento',

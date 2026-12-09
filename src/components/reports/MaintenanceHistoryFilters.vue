@@ -73,7 +73,7 @@ const labelClass = 'text-muted-foreground text-[0.7rem] font-bold tracking-[0.06
 
 <template>
   <form class="bg-card border-border rounded-[12px] border px-5 py-4" @submit.prevent="apply">
-    <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
+    <div class="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3">
       <div :class="fieldClass">
         <label id="mh-from-label" for="mh-from" :class="labelClass">Data início</label>
         <AppDateField id="mh-from" label-id="mh-from-label" v-model="form.from" :max="form.to" />

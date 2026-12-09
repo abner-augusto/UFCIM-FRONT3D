@@ -217,24 +217,11 @@ onMounted(async () => {
         </div>
         <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <div class="flex flex-wrap gap-x-2.5 gap-y-1">
-            <span class="flex items-center gap-[3px] text-[0.72rem] text-muted-foreground">
-              <span class="size-2 shrink-0 rounded-full" :style="{ background: PERIOD_COLORS.available }"></span>
-              Disponível
-            </span>
-            <span class="flex items-center gap-[3px] text-[0.72rem] text-muted-foreground">
-              <span class="size-2 shrink-0 rounded-full" :style="{ background: PERIOD_COLORS.partial }"></span>
-              Parcial
-            </span>
-            <span class="flex items-center gap-[3px] text-[0.72rem] text-muted-foreground">
-              <span class="size-2 shrink-0 rounded-full" :style="{ background: PERIOD_COLORS.reserved }"></span>
-              Ocupado
-            </span>
+            <span class="flex items-center gap-[3px] text-[0.72rem] text-muted-foreground"><span class="size-2 shrink-0 rounded-full" :style="{ background: PERIOD_COLORS.available }"></span>Disponível</span>
+            <span class="flex items-center gap-[3px] text-[0.72rem] text-muted-foreground"><span class="size-2 shrink-0 rounded-full" :style="{ background: PERIOD_COLORS.partial }"></span>Parcial</span>
+            <span class="flex items-center gap-[3px] text-[0.72rem] text-muted-foreground"><span class="size-2 shrink-0 rounded-full" :style="{ background: PERIOD_COLORS.reserved }"></span>Ocupado</span>
           </div>
-          <span
-            class="text-primary text-[0.72rem] leading-4"
-            :class="{ 'invisible': !availabilityLoading }"
-            :aria-hidden="!availabilityLoading"
-          >Carregando disponibilidade...</span>
+          <span class="text-primary text-[0.72rem] leading-4" :class="{ invisible: !availabilityLoading }" :aria-hidden="!availabilityLoading">Carregando disponibilidade...</span>
         </div>
       </div>
     </div>

@@ -58,10 +58,10 @@ function meta(event: MaintenanceTimelineEvent): string {
             aria-hidden="true"
           />
           <div class="min-w-0 flex-1">
-            <div class="text-muted-foreground text-[0.72rem] font-medium">{{ formatDateTime(event.at) }}</div>
-            <div class="text-foreground text-[0.88rem] font-semibold">{{ event.label }}</div>
-            <div v-if="event.description" class="text-muted-foreground text-[0.78rem]">{{ event.description }}</div>
-            <div v-if="meta(event)" class="text-muted-foreground text-[0.72rem]">{{ meta(event) }}</div>
+            <div class="text-muted-foreground text-[0.72rem] font-medium tabular-nums">{{ formatDateTime(event.at) }}</div>
+            <div class="text-foreground text-[0.88rem] font-semibold [overflow-wrap:anywhere]">{{ event.label }}</div>
+            <div v-if="event.description" class="text-muted-foreground text-[0.78rem] [overflow-wrap:anywhere]">{{ event.description }}</div>
+            <div v-if="meta(event)" class="text-muted-foreground text-[0.72rem] [overflow-wrap:anywhere]">{{ meta(event) }}</div>
           </div>
         </li>
       </ol>

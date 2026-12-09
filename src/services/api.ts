@@ -26,6 +26,7 @@ import type {
   ReportSeverity,
 } from '@/types/maintenance-history';
 import { groupSeries } from '@/utils/maintenance-history';
+import { devFixtures } from '@/dev/reportBreakFixtures';
 
 const BASE_URL = '/api/v1';
 
@@ -359,8 +360,7 @@ export const api = {
     request<RequesterCandidate[]>(`/users/search${qs({ q })}`, token, { signal: init?.signal }),
 
   // Departments
-  listDepartments: (token: string | null) =>
-    request<Array<{ id: string; name: string; campus: string }>>('/departments', token),
+  listDepartments: async (token: string | null) => (import.meta.env.DEV && devFixtures.departments()) || request<Array<{ id: string; name: string; campus: string }>>('/departments', token),
 
   // Spaces — GET /spaces returns array directly (no data wrapper)
   listSpaces: (token: string | null, params?: { campus?: string; block?: string; department?: string; type?: string; limit?: string; page?: string }) =>
@@ -378,8 +378,7 @@ export const api = {
     request<SpaceAirQuality>(`/spaces/${spaceId}/air-quality`, token),
 
   // Averaged readings for the room report (professor, staff, maintenance).
-  getSpaceAirQualityHistory: (token: string | null, spaceId: string, params: { from: string; to: string; bucket: HistoryBucket }) =>
-    request<SpaceAirQualityHistory>(`/spaces/${spaceId}/air-quality/history${qs(params)}`, token),
+  getSpaceAirQualityHistory: async (token: string | null, spaceId: string, params: { from: string; to: string; bucket: HistoryBucket }) => (import.meta.env.DEV && devFixtures.airQualityHistory()) || request<SpaceAirQualityHistory>(`/spaces/${spaceId}/air-quality/history${qs(params)}`, token),
 
   // Reservations — GET /reservations/mine returns array directly. The requester
   // fields (MEL-025) are staff only; the backend answers 403 for other roles.
@@ -462,33 +461,15 @@ export const api = {
     request<{ updated: number }>('/notifications/read-all', token, { method: 'PATCH' }),
 
   // Reports
-  getOccupancyReport: async (token: string | null, params?: { startDate?: string; endDate?: string; campus?: string; department?: string }): Promise<OccupancyReport> => {
-    const raw = await request<RawOccupancyReport>(`/reports/occupancy${qs(params)}`, token);
-    return mapOccupancyReport(raw);
-  },
+  getOccupancyReport: async (token: string | null, params?: { startDate?: string; endDate?: string; campus?: string; department?: string }): Promise<OccupancyReport> => (import.meta.env.DEV && devFixtures.occupancy()) || mapOccupancyReport(await request<RawOccupancyReport>(`/reports/occupancy${qs(params)}`, token)),
 
   // MEL-005: Individual space report
-  getSpaceReport: (token: string | null, spaceId: string, params: { startDate: string; endDate: string }) =>
-    request<SpaceReportData>(`/spaces/${spaceId}/report?${new URLSearchParams(params)}`, token),
+  getSpaceReport: async (token: string | null, spaceId: string, params: { startDate: string; endDate: string }) => (import.meta.env.DEV && devFixtures.spaceReport(spaceId)) || request<SpaceReportData>(`/spaces/${spaceId}/report?${new URLSearchParams(params)}`, token),
 
   // MEL-013: Equipment maintenance history
-  getMaintenanceHistory: async (
-    token: string | null,
-    params?: { from?: string; to?: string; spaceId?: string; departmentId?: string; equipmentId?: string; status?: string; severity?: string },
-  ): Promise<MaintenanceHistory> =>
-    mapMaintenanceHistory(await request<RawMaintenanceHistory>(`/reports/maintenance/equipment${qs(params)}`, token)),
+  getMaintenanceHistory: async (token: string | null, params?: { from?: string; to?: string; spaceId?: string; departmentId?: string; equipmentId?: string; status?: string; severity?: string }): Promise<MaintenanceHistory> => (import.meta.env.DEV && devFixtures.maintenanceHistory()) || mapMaintenanceHistory(await request<RawMaintenanceHistory>(`/reports/maintenance/equipment${qs(params)}`, token)),
 
-  getEquipmentMaintenanceReport: async (
-    token: string | null,
-    equipmentId: string,
-    params?: { from?: string; to?: string },
-  ): Promise<EquipmentMaintenanceReport> =>
-    mapEquipmentMaintenanceReport(
-      await request<RawEquipmentMaintenanceReport>(
-        `/equipment/${encodeURIComponent(equipmentId)}/maintenance-report${qs(params)}`,
-        token,
-      ),
-    ),
+  getEquipmentMaintenanceReport: async (token: string | null, equipmentId: string, params?: { from?: string; to?: string }): Promise<EquipmentMaintenanceReport> => (import.meta.env.DEV && devFixtures.equipmentDetail(equipmentId)) || mapEquipmentMaintenanceReport(await request<RawEquipmentMaintenanceReport>(`/equipment/${encodeURIComponent(equipmentId)}/maintenance-report${qs(params)}`, token)),
 
   // Equipment Reports
   createEquipmentReport: (token: string | null, equipmentId: string, body: { description: string; severity: 'minor' | 'major' | 'blocking' }) =>

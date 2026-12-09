@@ -1,96 +1,39 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { PURPOSE_LABELS } from '@/types/reservation';
+import { computed, ref, watch } from 'vue';
 import { STATUS_LABELS } from '@/types/reservation';
+import { formatInt } from '@/utils/report-format';
+import {
+  buildTimelineEntries,
+  type BlockingItem,
+  type ReservationItem,
+  type TimelineEntry,
+} from '@/utils/report-timeline';
+import { Button } from '@/components/ui/button';
 import { Repeat, Ban } from '@lucide/vue';
 
-interface ReservationItem {
-  id: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  status: string;
-  purpose: string | null;
-  description: string | null;
-  isRecurring: boolean;
-  author: { displayName: string; role: string };
-}
-
-interface BlockingItem {
-  id: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  blockType: string;
-  reason: string | null;
-  author: { displayName: string; role: string };
-}
+const PAGE_SIZE = 50;
 
 const props = defineProps<{
   reservations: ReservationItem[];
   blockings: BlockingItem[];
 }>();
 
-interface TimelineEntry {
-  id: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  type: 'reservation' | 'blocking';
-  title: string;
-  subtitle: string;
-  authorLabel: string;
-  isRecurring: boolean;
-  status: string;
-  colorClass: string;
-}
+const page = ref(1);
 
-const entries = computed<TimelineEntry[]>(() => {
-  const result: TimelineEntry[] = [];
+const entries = computed<TimelineEntry[]>(() =>
+  buildTimelineEntries(props.reservations, props.blockings),
+);
 
-  for (const r of props.reservations) {
-    result.push({
-      id: r.id,
-      date: r.date,
-      startTime: r.startTime,
-      endTime: r.endTime,
-      type: 'reservation',
-      title: r.purpose ? (PURPOSE_LABELS[r.purpose] ?? r.purpose) : 'Reserva',
-      subtitle: r.description ?? '',
-      authorLabel: r.author.displayName,
-      isRecurring: r.isRecurring,
-      status: r.status,
-      colorClass: r.status === 'canceled' ? 'entry--canceled' : 'entry--reservation',
-    });
-  }
-
-  for (const b of props.blockings) {
-    result.push({
-      id: b.id,
-      date: b.date,
-      startTime: b.startTime,
-      endTime: b.endTime,
-      type: 'blocking',
-      title: b.blockType,
-      subtitle: b.reason ?? '',
-      authorLabel: b.author.displayName,
-      isRecurring: false,
-      status: 'blocked',
-      colorClass: 'entry--blocking',
-    });
-  }
-
-  // Sort by date asc, then startTime asc
-  result.sort((a, b) => {
-    const dateCmp = a.date.localeCompare(b.date);
-    if (dateCmp !== 0) return dateCmp;
-    return a.startTime.localeCompare(b.startTime);
-  });
-
-  return result;
+const totalPages = computed(() => Math.max(1, Math.ceil(entries.value.length / PAGE_SIZE)));
+const pagedEntries = computed(() => {
+  const start = (page.value - 1) * PAGE_SIZE;
+  return entries.value.slice(start, start + PAGE_SIZE);
 });
 
-// Group by month/year
+watch([() => props.reservations, () => props.blockings], () => {
+  page.value = 1;
+});
+
 interface MonthGroup {
   label: string;
   entries: TimelineEntry[];
@@ -101,7 +44,7 @@ const monthGroups = computed<MonthGroup[]>(() => {
   let currentLabel = '';
   let current: TimelineEntry[] = [];
 
-  for (const e of entries.value) {
+  for (const e of pagedEntries.value) {
     const d = new Date(e.date + 'T00:00:00');
     const label = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
     if (label !== currentLabel) {
@@ -148,8 +91,8 @@ function statusLabel(s: string): string {
                 <span class="entry-datetime">
                   {{ formatDate(e.date) }} · {{ e.startTime }}–{{ e.endTime }}
                 </span>
-                <span v-if="e.isRecurring" class="entry-badge entry-badge--recurring"><Repeat :size="10" style="vertical-align: -1px" /> Recorrente</span>
-                <span v-if="e.type === 'blocking'" class="entry-badge entry-badge--blocking"><Ban :size="10" style="vertical-align: -1px" /> Bloqueio</span>
+                <span v-if="e.isRecurring" class="entry-badge entry-badge--recurring"><Repeat :size="10" aria-hidden="true" /> Recorrente</span>
+                <span v-if="e.type === 'blocking'" class="entry-badge entry-badge--blocking"><Ban :size="10" aria-hidden="true" /> Bloqueio</span>
               </div>
               <div class="entry-title">{{ e.title }}</div>
               <div v-if="e.subtitle" class="entry-desc">{{ e.subtitle }}</div>
@@ -169,6 +112,16 @@ function statusLabel(s: string): string {
           </li>
         </ul>
       </div>
+      <nav v-if="totalPages > 1" class="timeline-pager" aria-label="Paginação do histórico de reservas">
+        <span class="timeline-pager__info">
+          Mostrando {{ formatInt((page - 1) * PAGE_SIZE + 1) }}–{{ formatInt(Math.min(page * PAGE_SIZE, entries.length)) }}
+          de {{ formatInt(entries.length) }}
+        </span>
+        <div class="timeline-pager__actions">
+          <Button type="button" variant="outline" size="sm" :disabled="page <= 1" @click="page--">Anterior</Button>
+          <Button type="button" variant="outline" size="sm" :disabled="page >= totalPages" @click="page++">Próxima</Button>
+        </div>
+      </nav>
     </div>
     <p v-else class="timeline-empty">Nenhuma reserva ou bloqueio no período.</p>
   </div>
@@ -186,7 +139,7 @@ function statusLabel(s: string): string {
   margin-bottom: 1.5rem;
 }
 
-.month-group:last-child {
+.month-group:last-of-type {
   margin-bottom: 0;
 }
 
@@ -194,10 +147,13 @@ function statusLabel(s: string): string {
   font-size: 0.85rem;
   font-weight: 700;
   color: var(--foreground);
-  text-transform: capitalize;
   margin: 0 0 0.75rem;
   padding-bottom: 0.4rem;
   border-bottom: 1px solid var(--border);
+}
+
+.month-label::first-letter {
+  text-transform: uppercase;
 }
 
 .entry-list {
@@ -262,13 +218,19 @@ function statusLabel(s: string): string {
   font-size: 0.7rem;
   color: var(--muted-foreground);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .entry-badge {
-  font-size: 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.65rem;
   padding: 1px 6px;
   border-radius: 999px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .entry-badge--recurring {
@@ -286,22 +248,47 @@ function statusLabel(s: string): string {
   font-weight: 600;
   color: var(--foreground);
   margin-bottom: 0.05rem;
+  overflow-wrap: anywhere;
 }
 
 .entry-desc {
   font-size: 0.75rem;
   color: var(--muted-foreground);
   margin-bottom: 0.05rem;
+  overflow-wrap: anywhere;
 }
 
 .entry-author {
   font-size: 0.72rem;
   color: var(--muted-foreground);
+  overflow-wrap: anywhere;
 }
 
 .entry-status {
   font-size: 0.65rem;
   color: var(--muted-foreground);
+}
+
+.timeline-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.timeline-pager__info {
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-pager__actions {
+  display: flex;
+  gap: 0.5rem;
 }
 
 .timeline-empty {
