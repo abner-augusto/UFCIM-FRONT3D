@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, toRef } from 'vue';
+import { computed, ref, toRef } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useMediaQuery } from '@vueuse/core';
 import type { Space } from '@/types/space';
@@ -39,10 +39,8 @@ const emit = defineEmits<{
 
 const router = useRouter();
 const route = useRoute();
-const overlayReady = ref(false);
 const detailsExpanded = ref(false);
 const isDesktop = useMediaQuery('(min-width: 768px)');
-onMounted(() => setTimeout(() => { overlayReady.value = true; }, 300));
 
 const { canReserve, canBlock, canViewReports } = usePermissions();
 
@@ -89,7 +87,7 @@ const {
 
 const { data: airQuality, loading: loadingAirQuality } = useAirQuality(() => props.space.id);
 
-const canClose = computed(() => overlayReady.value && !reportDialogOpen.value);
+const canClose = computed(() => !reportDialogOpen.value);
 const {
   discardDialogOpen,
   drawerBind,
@@ -272,18 +270,6 @@ function goToReport() {
   padding-bottom: calc(1.5rem + var(--safe-bottom, 0px));
 }
 
-/* Desktop dialog entrance + exit, keyed to reka-ui's data-state so the popup
-   springs in AND eases out (reka keeps it mounted until the close animation
-   ends). The mobile drawer ignores these — vaul owns its slide. */
-@media (prefers-reduced-motion: no-preference) {
-  .room-popup[data-state="open"] {
-    animation: popup-in 0.34s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
-  }
-  .room-popup[data-state="closed"] {
-    animation: popup-out 0.18s ease-in both;
-  }
-}
-
 .room-popup::before {
   content: '';
   display: block;
@@ -301,20 +287,6 @@ function goToReport() {
    keeps its data-v. The drawer's container layout (padding + scroll) is therefore
    applied via global Tailwind utilities on the component in the template instead.
    vaul itself supplies the bottom anchor, slide-in, rounded top, and grab handle. */
-
-/* Desktop dialog is anchored near the bottom (see template class) so expanding
-   the details grows it upward instead of overflowing off-screen; it stays
-   horizontally centered via translateX(-50%), and the keyframes keep that -50%
-   so the spring can't shove the popup sideways while it rises/settles. The
-   mobile drawer never matches these (vaul owns its slide, no `data-state`). */
-@keyframes popup-in {
-  from { opacity: 0; transform: translate(-50%, 28px) scale(0.96); }
-  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
-}
-@keyframes popup-out {
-  from { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  to { opacity: 0; transform: translate(-50%, 12px) scale(0.97); }
-}
 
 /* Mobile drawer body scroller. The vaul root stays a fixed-height, non-scrolling
    drag surface (grab handle + clipped corners); this child owns the scroll. That

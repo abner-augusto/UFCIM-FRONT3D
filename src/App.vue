@@ -60,7 +60,7 @@ onUnmounted(() => {
       </Transition>
     </RouterView>
   </main>
-  <BottomTabBar v-if="auth.isAuthenticated" />
+  <BottomTabBar v-if="auth.user" />
   <PwaUpdateToast />
 </template>
 

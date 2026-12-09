@@ -222,7 +222,9 @@ function handleSubmit() {
       />
     </div>
 
-    <p v-if="error" class="state-error" role="alert">{{ error }}</p>
+    <div class="form-error-slot">
+      <p v-if="error" class="state-error" role="alert">{{ error }}</p>
+    </div>
 
     <div class="form-actions">
       <StatefulActionButton
@@ -267,8 +269,9 @@ function handleSubmit() {
 .mode-btn { flex: 1; min-height: var(--tap-min, 44px); }
 .custom-hours { margin-bottom: 0.5rem; }
 .period-summary { margin: 0.25rem 0 0; color: var(--muted-foreground); font-size: 0.85rem; }
-.form-actions { margin-top: 1rem; }
-.state-error { margin-bottom: 0.75rem; color: var(--destructive); font-size: 0.9rem; }
+.form-error-slot { min-height: 1.4rem; margin-bottom: 0.5rem; }
+.form-actions { margin-top: 0.5rem; }
+.state-error { margin: 0; color: var(--destructive); font-size: 0.9rem; }
 
 @media (max-width: 767px) {
   .form-actions {

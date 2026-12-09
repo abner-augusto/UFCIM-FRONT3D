@@ -124,6 +124,21 @@ const todayStr = computed(() => campusISODate());
     </header>
 
     <SpaceReportHeader v-if="report" :space="report.space" :range="report.range" />
+    <div v-else-if="loading" class="space-report-header-skeleton" aria-hidden="true">
+      <div class="header-info flex-1">
+        <div class="flex h-[1.8rem] items-center">
+          <Skeleton class="h-5 w-52 rounded" />
+        </div>
+        <div class="mt-[0.15rem] flex h-[1.23rem] items-center">
+          <Skeleton class="h-3 w-44 rounded" />
+        </div>
+      </div>
+      <div class="header-range-skeleton">
+        <Skeleton class="h-3 w-14 rounded" />
+        <Skeleton class="h-3 w-32 rounded" />
+        <Skeleton class="h-3 w-12 rounded" />
+      </div>
+    </div>
 
     <section class="filter-row">
       <div class="presets">
@@ -144,22 +159,6 @@ const todayStr = computed(() => campusISODate());
     </section>
 
     <div v-if="loading" class="report-skeleton" role="status" aria-label="Carregando relatório">
-      <div class="space-report-header" aria-hidden="true">
-        <div class="header-info flex-1">
-          <div class="flex h-8 items-center">
-            <Skeleton class="h-5 w-52 rounded" />
-          </div>
-          <div class="mt-1 flex h-5 items-center">
-            <Skeleton class="h-3 w-44 rounded" />
-          </div>
-        </div>
-        <div class="header-range" aria-hidden="true">
-          <Skeleton class="h-3 w-14 rounded" />
-          <Skeleton class="h-3 w-32 rounded" />
-          <Skeleton class="h-3 w-12 rounded" />
-        </div>
-      </div>
-
       <div class="summary-cards" aria-hidden="true">
         <div v-for="n in 3" :key="n" class="card">
           <Skeleton class="size-10 shrink-0 rounded-xl" />
@@ -322,6 +321,27 @@ const todayStr = computed(() => campusISODate());
 
 .state-error {
   color: var(--destructive);
+}
+
+.space-report-header-skeleton {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem;
+}
+
+.header-range-skeleton {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--muted);
+  border-radius: 8px;
+  padding: 0.55rem 0.75rem;
 }
 
 .report-skeleton {

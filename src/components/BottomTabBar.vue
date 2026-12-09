@@ -233,14 +233,16 @@ watch(
 /* One-time scroll hint: the edge breathes wider in sync with the nudge. */
 .bottom-tab-bar.hinting::after {
   opacity: 1;
+  transform-origin: right center;
+  will-change: transform;
   animation: edge-nudge 1.05s var(--ease-out-quart, ease) both;
 }
 
 @keyframes edge-nudge {
-  0%   { width: 24px; }
-  30%  { width: 46px; }
-  60%  { width: 24px; }
-  100% { width: 24px; }
+  0%   { transform: scaleX(1); }
+  30%  { transform: scaleX(1.9); }
+  60%  { transform: scaleX(1); }
+  100% { transform: scaleX(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {

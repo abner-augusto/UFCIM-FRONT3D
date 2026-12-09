@@ -195,16 +195,27 @@ function logout() {
 
 .header-nav {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.5rem 1.5rem;
+  gap: 0.5rem clamp(0.65rem, 1vw, 1.25rem);
+  min-width: 0;
 }
 
 .header-nav a {
   text-decoration: none;
   color: var(--muted-foreground);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 500;
+  white-space: nowrap;
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .header-nav {
+    gap: 0.5rem 0.7rem;
+  }
+  .header-nav a {
+    font-size: 0.8125rem;
+  }
 }
 
 .header-nav a.router-link-active {

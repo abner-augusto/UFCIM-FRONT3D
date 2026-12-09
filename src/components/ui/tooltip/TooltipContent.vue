@@ -34,7 +34,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
       v-bind="{ ...$attrs, ...forwarded }"
       :class="
         cn(
-          'bg-foreground text-background data-[state=delayed-open]:animate-in data-[state=instant-open]:animate-in data-closed:animate-out data-closed:fade-out-0 data-[state=delayed-open]:fade-in-0 data-[state=instant-open]:fade-in-0 data-closed:zoom-out-95 data-[state=delayed-open]:zoom-in-95 data-[state=instant-open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-[var(--z-popover)] w-fit max-w-[min(20rem,calc(100vw-2rem))] origin-(--reka-tooltip-content-transform-origin) rounded-md px-3 py-1.5 text-xs leading-snug text-balance motion-reduce:animate-none',
+          'ui-popover-motion bg-foreground text-background z-[var(--z-popover)] w-fit max-w-[min(20rem,calc(100vw-2rem))] origin-(--reka-tooltip-content-transform-origin) rounded-md px-3 py-1.5 text-xs leading-snug text-balance',
           props.class,
         )
       "

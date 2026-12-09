@@ -474,14 +474,6 @@ function handleBackToMap() {
   padding-bottom: calc(1.5rem + var(--safe-bottom, 0px));
 }
 
-.reservation-tray[data-state="open"] {
-  animation: reservation-tray-in 0.3s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
-}
-
-.reservation-tray[data-state="closed"] {
-  animation: reservation-tray-out 0.18s ease-in both;
-}
-
 .reservation-tray::before {
   content: '';
   display: block;
@@ -611,22 +603,5 @@ function handleBackToMap() {
   .reservation-tray__button {
     width: 100%;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .reservation-tray[data-state="open"],
-  .reservation-tray[data-state="closed"] {
-    animation: none !important;
-  }
-}
-
-@keyframes reservation-tray-in {
-  from { opacity: 0; transform: translate(-50%, 28px) scale(0.96); }
-  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
-}
-
-@keyframes reservation-tray-out {
-  from { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  to { opacity: 0; transform: translate(-50%, 12px) scale(0.97); }
 }
 </style>

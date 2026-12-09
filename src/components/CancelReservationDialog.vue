@@ -162,14 +162,6 @@ function handleConfirm() {
   padding-bottom: calc(1.5rem + var(--safe-bottom, 0px));
 }
 
-.cancel-dialog[data-state="open"] {
-  animation: cancel-dialog-in 0.3s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
-}
-
-.cancel-dialog[data-state="closed"] {
-  animation: cancel-dialog-out 0.18s ease-in both;
-}
-
 .cancel-dialog::before {
   content: '';
   display: block;
@@ -302,22 +294,5 @@ function handleConfirm() {
   .cancel-dialog__actions :deep(.stateful-action-button) {
     width: 100%;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cancel-dialog[data-state="open"],
-  .cancel-dialog[data-state="closed"] {
-    animation: none !important;
-  }
-}
-
-@keyframes cancel-dialog-in {
-  from { opacity: 0; transform: translate(-50%, 28px) scale(0.96); }
-  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
-}
-
-@keyframes cancel-dialog-out {
-  from { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  to { opacity: 0; transform: translate(-50%, 12px) scale(0.97); }
 }
 </style>

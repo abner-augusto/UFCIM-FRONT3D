@@ -168,14 +168,6 @@ useCloseWatcher(open, () => {
   padding-bottom: calc(1.5rem + var(--safe-bottom, 0px));
 }
 
-.space-filters[data-state="open"] {
-  animation: space-filters-in 0.3s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
-}
-
-.space-filters[data-state="closed"] {
-  animation: space-filters-out 0.18s ease-in both;
-}
-
 .space-filters::before {
   content: '';
   display: block;
@@ -244,22 +236,5 @@ useCloseWatcher(open, () => {
     padding: 0 1.5rem 1.5rem;
     padding-bottom: calc(1.5rem + var(--safe-bottom, 0px));
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .space-filters[data-state="open"],
-  .space-filters[data-state="closed"] {
-    animation: none !important;
-  }
-}
-
-@keyframes space-filters-in {
-  from { opacity: 0; transform: translate(-50%, 28px) scale(0.96); }
-  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
-}
-
-@keyframes space-filters-out {
-  from { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  to { opacity: 0; transform: translate(-50%, 12px) scale(0.97); }
 }
 </style>
