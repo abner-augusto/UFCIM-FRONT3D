@@ -3,6 +3,7 @@ import { effectScope, nextTick, reactive, ref } from 'vue';
 import type { LocationQuery, RouteLocationNormalized } from 'vue-router';
 
 const backMock = vi.fn();
+const goMock = vi.fn();
 const replaceMock = vi.fn();
 const afterEachHooks: Array<() => void> = [];
 let routeUpdateGuard: ((to: RouteLocationNormalized, from: RouteLocationNormalized) => unknown) | null = null;
@@ -12,6 +13,7 @@ vi.mock('vue-router', () => ({
   useRoute: () => routeState,
   useRouter: () => ({
     back: backMock,
+    go: goMock,
     replace: replaceMock,
     afterEach: (fn: () => void) => {
       afterEachHooks.push(fn);
@@ -27,11 +29,13 @@ vi.mock('vue-router', () => ({
 }));
 
 const overlayMocks = vi.hoisted(() => ({
-  hasActiveOverlayTrap: vi.fn(() => false),
+  hasOpenOverlays: vi.fn(() => false),
+  isPopstateNavigation: vi.fn(() => false),
   markRestoringCancelledPop: vi.fn(),
-  navigateReplacingOverlayTrap: vi.fn(),
+  navigateReplacingOverlayTrap: vi.fn(async () => true),
   popOverlayTrapWith: vi.fn(() => false),
   prepareTrapReplace: vi.fn(),
+  unwindHistorySteps: vi.fn(async () => {}),
 }));
 
 vi.mock('@/router/overlay-back', () => overlayMocks);
@@ -43,10 +47,14 @@ beforeEach(() => {
   routeUpdateGuard = null;
   afterEachHooks.length = 0;
   backMock.mockReset();
+  goMock.mockReset();
   replaceMock.mockReset();
   Object.values(overlayMocks).forEach((fn) => fn.mockReset());
-  overlayMocks.hasActiveOverlayTrap.mockReturnValue(false);
+  overlayMocks.hasOpenOverlays.mockReturnValue(false);
+  overlayMocks.isPopstateNavigation.mockReturnValue(false);
+  overlayMocks.navigateReplacingOverlayTrap.mockResolvedValue(true);
   overlayMocks.popOverlayTrapWith.mockReturnValue(false);
+  overlayMocks.unwindHistorySteps.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -58,51 +66,70 @@ describe('useViewerSpaceHistory', () => {
     expect(omitSpaceQuery({ space: 'B1-01', block: 'bloco1' })).toEqual({ block: 'bloco1' });
   });
 
-  it('opens space from query when ready, syncs open/close, and closes popup when query space is popped', async () => {
-    vi.stubGlobal('window', { history: { state: { ufcimSpaceFromViewer: true } } });
-    routeState.query = { space: 'B1-01' };
+  it('tracks contiguous viewer-pushed spaces so close jumps straight back to maquete', async () => {
+    vi.stubGlobal('window', { history: { state: {} } });
 
-    const ready = ref(false);
+    const ready = ref(true);
     const popupOpen = ref(false);
-    const openByModelId = vi.fn(() => { popupOpen.value = true; });
-    const closePopupLocal = vi.fn(() => { popupOpen.value = false; });
-
     const scope = effectScope();
     const api = scope.run(() =>
       useViewerSpaceHistory({
         ready,
-        hasSpace: (id) => id === 'B1-01' || id === 'B1-02',
+        hasSpace: () => true,
         isPopupOpen: () => popupOpen.value,
         isPopupDirty: () => false,
         requestPopupClose: vi.fn(),
-        openByModelId,
-        closePopupLocal,
+        openByModelId: vi.fn(),
+        closePopupLocal: vi.fn(),
       }),
     )!;
 
-    expect(openByModelId).not.toHaveBeenCalled();
-
-    ready.value = true;
-    await nextTick();
-    expect(openByModelId).toHaveBeenCalledWith('B1-01');
-
-    routeState.query = {};
-    await nextTick();
-    expect(closePopupLocal).toHaveBeenCalledTimes(1);
-
-    api.syncOpenSpace('B1-02');
-    expect(overlayMocks.navigateReplacingOverlayTrap).toHaveBeenCalledWith({
-      query: { space: 'B1-02' },
-      state: { ufcimSpaceFromViewer: true },
+    await api.syncOpenSpace('B1-01');
+    expect(overlayMocks.navigateReplacingOverlayTrap).toHaveBeenLastCalledWith({
+      query: { space: 'B1-01' },
+      state: { ufcimSpaceDepth: 1, ufcimDeepLinkDepth: 0 },
     });
+    routeState.query = { space: 'B1-01' };
 
+    await api.syncOpenSpace('B1-02');
+    expect(overlayMocks.navigateReplacingOverlayTrap).toHaveBeenLastCalledWith({
+      query: { space: 'B1-02' },
+      state: { ufcimSpaceDepth: 2, ufcimDeepLinkDepth: 0 },
+    });
     routeState.query = { space: 'B1-02' };
+
     api.syncCloseSpace();
-    expect(backMock).toHaveBeenCalledTimes(1);
+    expect(goMock).toHaveBeenCalledWith(-2);
     scope.stop();
   });
 
-  it('replaces query without leaving viewer when closing a deep-linked space', async () => {
+  it('does not update depth when navigateReplacingOverlayTrap fails', async () => {
+    vi.stubGlobal('window', { history: { state: {} } });
+    overlayMocks.navigateReplacingOverlayTrap.mockResolvedValue(false);
+
+    const scope = effectScope();
+    const api = scope.run(() =>
+      useViewerSpaceHistory({
+        ready: true,
+        hasSpace: () => true,
+        isPopupOpen: () => true,
+        isPopupDirty: () => false,
+        requestPopupClose: vi.fn(),
+        openByModelId: vi.fn(),
+        closePopupLocal: vi.fn(),
+      }),
+    )!;
+
+    await api.syncOpenSpace('B1-01');
+    routeState.query = { space: 'B1-01' };
+    api.syncCloseSpace();
+
+    expect(goMock).not.toHaveBeenCalled();
+    expect(replaceMock).toHaveBeenCalledWith({ query: {} });
+    scope.stop();
+  });
+
+  it('registers afterEach on deep-link close only when popOverlayTrapWith(0) returns true', () => {
     vi.stubGlobal('window', { history: { state: {} } });
     routeState.query = { space: 'B1-01', block: 'bloco1' };
 
@@ -120,19 +147,19 @@ describe('useViewerSpaceHistory', () => {
     )!;
 
     api.syncCloseSpace();
-    expect(backMock).not.toHaveBeenCalled();
+    expect(afterEachHooks).toHaveLength(0);
     expect(replaceMock).toHaveBeenCalledWith({ query: { block: 'bloco1' } });
 
-    overlayMocks.hasActiveOverlayTrap.mockReturnValue(true);
+    overlayMocks.popOverlayTrapWith.mockReturnValue(true);
     api.syncCloseSpace();
-    expect(overlayMocks.popOverlayTrapWith).toHaveBeenCalledWith(0);
+    expect(afterEachHooks).toHaveLength(1);
     afterEachHooks[0]?.();
     expect(replaceMock).toHaveBeenCalledTimes(2);
     scope.stop();
   });
 
-  it('morphs viewer-pushed popup into a tray trap and cleans deep-linked space before opening tray', async () => {
-    vi.stubGlobal('window', { history: { state: { ufcimSpaceFromViewer: true } } });
+  it('morphs single space into trap when no overlay is open and unwinds when depth > 1 or overlay active', async () => {
+    vi.stubGlobal('window', { history: { state: { ufcimSpaceDepth: 1 } } });
     routeState.query = { space: 'B1-01' };
 
     const scope = effectScope();
@@ -150,14 +177,17 @@ describe('useViewerSpaceHistory', () => {
 
     await api.morphSpaceToTray();
     expect(overlayMocks.prepareTrapReplace).toHaveBeenCalledWith({});
-    expect(replaceMock).not.toHaveBeenCalled();
+    expect(overlayMocks.unwindHistorySteps).not.toHaveBeenCalled();
 
+    overlayMocks.hasOpenOverlays.mockReturnValue(true);
+    await api.syncOpenSpace('B1-02');
+    routeState.query = { space: 'B1-02' };
     await api.morphSpaceToTray();
-    expect(replaceMock).toHaveBeenCalledWith({ query: {} });
+    expect(overlayMocks.unwindHistorySteps).toHaveBeenCalledWith(1);
     scope.stop();
   });
 
-  it('blocks browser Back and requests discard confirmation when RoomPopup is dirty', () => {
+  it('calls markRestoringCancelledPop only on popstate-driven dirty route updates', async () => {
     const requestPopupClose = vi.fn();
     const scope = effectScope();
     scope.run(() =>
@@ -172,13 +202,18 @@ describe('useViewerSpaceHistory', () => {
       }),
     );
 
-    const allowed = routeUpdateGuard?.(
-      { query: {} } as unknown as RouteLocationNormalized,
-      { query: { space: 'B1-01' } } as unknown as RouteLocationNormalized,
-    );
-    expect(allowed).toBe(false);
+    const from = { query: { space: 'B1-01' } } as unknown as RouteLocationNormalized;
+    const to = { query: {} } as unknown as RouteLocationNormalized;
+
+    expect(routeUpdateGuard?.(to, from)).toBe(false);
     expect(requestPopupClose).toHaveBeenCalledTimes(1);
+    expect(overlayMocks.markRestoringCancelledPop).not.toHaveBeenCalled();
+
+    overlayMocks.isPopstateNavigation.mockReturnValue(true);
+    expect(routeUpdateGuard?.(to, from)).toBe(false);
     expect(overlayMocks.markRestoringCancelledPop).toHaveBeenCalledTimes(1);
+
+    await nextTick();
     scope.stop();
   });
 });

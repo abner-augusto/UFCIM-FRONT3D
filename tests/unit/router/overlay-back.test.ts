@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { createMemoryHistory, createRouter, type RouterHistory } from 'vue-router';
 import {
+  TRAP_STATE_KEY,
   allocateOverlayId,
   hasActiveOverlayTrap,
   installOverlayBackGuard,
+  isPopstateNavigation,
   markRestoringCancelledPop,
   navigateReplacingOverlayTrap,
   popOverlayTrapWith,
@@ -15,17 +18,19 @@ import {
 
 interface FakeHistoryEntry {
   url: string;
-  state: Record<string, unknown> | null;
+  state: Record<string, unknown>;
 }
 
 function createSyncedHistory(): {
   history: RouterHistory;
   entries: FakeHistoryEntry[];
+  goDeltas: number[];
   getIndex: () => number;
 } {
   const memory = createMemoryHistory();
-  const entries: FakeHistoryEntry[] = [{ url: '/', state: null }];
+  const entries: FakeHistoryEntry[] = [{ url: '/', state: { back: null, current: '/', forward: null, position: 0 } }];
   let index = 0;
+  const goDeltas: number[] = [];
   const popListeners = new Set<() => void>();
 
   vi.stubGlobal('window', {
@@ -46,24 +51,45 @@ function createSyncedHistory(): {
   const origGo = memory.go.bind(memory);
 
   memory.push = (to, data) => {
+    const prev = entries[index];
+    prev.state = { ...prev.state, forward: to };
     entries.splice(index + 1);
-    entries.push({ url: to, state: (data as Record<string, unknown> | undefined) ?? null });
+    entries.push({
+      url: to,
+      state: {
+        back: prev.url,
+        current: to,
+        forward: null,
+        position: index + 1,
+        ...((data as Record<string, unknown> | undefined) ?? {}),
+      },
+    });
     index = entries.length - 1;
     origPush(to, data);
   };
 
   memory.replace = (to, data) => {
-    entries[index] = { url: to, state: (data as Record<string, unknown> | undefined) ?? null };
+    const prev = entries[index];
+    entries[index] = {
+      url: to,
+      state: {
+        ...prev.state,
+        current: to,
+        position: index,
+        ...((data as Record<string, unknown> | undefined) ?? {}),
+      },
+    };
     origReplace(to, data);
   };
 
   memory.go = (delta, triggerListeners) => {
+    goDeltas.push(delta);
     index = Math.max(0, Math.min(entries.length - 1, index + delta));
     for (const listener of [...popListeners]) listener();
     origGo(delta, triggerListeners);
   };
 
-  return { history: memory, entries, getIndex: () => index };
+  return { history: memory, entries, goDeltas, getIndex: () => index };
 }
 
 function createTestRouter() {
@@ -74,15 +100,16 @@ function createTestRouter() {
       { path: '/campus', name: 'campus-select', component: { template: '<div />' } },
       { path: '/campus/:campusId/viewer', name: 'viewer', component: { template: '<div />' } },
       { path: '/relatorios', name: 'reports', component: { template: '<div />' } },
+      { path: '/notificacoes', name: 'notifications', component: { template: '<div />' } },
     ],
   });
   return { router, ...synced };
 }
 
 async function flush() {
+  await nextTick();
   await Promise.resolve();
-  await Promise.resolve();
-  await new Promise((r) => setTimeout(r, 15));
+  await new Promise((r) => setTimeout(r, 20));
 }
 
 afterEach(() => {
@@ -91,7 +118,38 @@ afterEach(() => {
 });
 
 describe('overlay-back controller', () => {
-  it('pushes one trap for stacked overlays, closes LIFO on back, and pops trap on last close', async () => {
+  it('closes parent-controlled overlay on Back in one step with no go(+1) bounce', async () => {
+    const { router, goDeltas, getIndex } = createTestRouter();
+    await router.push('/campus/benfica/viewer');
+    installOverlayBackGuard(router);
+    const baseIndex = getIndex();
+
+    let open = true;
+    const id = allocateOverlayId();
+    registerOverlayBack({
+      id,
+      isOpen: () => open,
+      onBack: () => {
+        void nextTick(() => {
+          open = false;
+          unregisterOverlayBack(id);
+        });
+      },
+    });
+    await flush();
+    expect(hasActiveOverlayTrap()).toBe(true);
+    goDeltas.length = 0;
+
+    router.back();
+    await flush();
+
+    expect(open).toBe(false);
+    expect(getIndex()).toBe(baseIndex);
+    expect(hasActiveOverlayTrap()).toBe(false);
+    expect(goDeltas).toEqual([-1]);
+  });
+
+  it('closes stacked overlays LIFO with a single trap entry', async () => {
     const { router, entries } = createTestRouter();
     await router.push('/campus/benfica/viewer');
     installOverlayBackGuard(router);
@@ -104,16 +162,15 @@ describe('overlay-back controller', () => {
     registerOverlayBack({
       id: firstId,
       isOpen: () => firstOpen,
-      onBack: () => { firstOpen = false; unregisterOverlayBack(firstId); },
+      onBack: () => { void nextTick(() => { firstOpen = false; unregisterOverlayBack(firstId); }); },
     });
     await flush();
-    expect(hasActiveOverlayTrap()).toBe(true);
     const countAfterFirst = entries.length;
 
     registerOverlayBack({
       id: secondId,
       isOpen: () => secondOpen,
-      onBack: () => { secondOpen = false; unregisterOverlayBack(secondId); },
+      onBack: () => { void nextTick(() => { secondOpen = false; unregisterOverlayBack(secondId); }); },
     });
     await flush();
     expect(entries.length).toBe(countAfterFirst);
@@ -130,49 +187,117 @@ describe('overlay-back controller', () => {
     expect(hasActiveOverlayTrap()).toBe(false);
   });
 
-  it('pops the trap when the last overlay closes programmatically', async () => {
+  it('keeps fullscreen trap alive when pushing ?space above it and unwinds popup then fullscreen', async () => {
     const { router, getIndex } = createTestRouter();
+    await router.push('/campus');
     await router.push('/campus/benfica/viewer');
     installOverlayBackGuard(router);
-    const baseIndex = getIndex();
+    const viewerIndex = getIndex();
 
-    let open = true;
-    const id = allocateOverlayId();
-    registerOverlayBack({ id, isOpen: () => open, onBack: () => { open = false; } });
+    let fullscreen = true;
+    const fsId = allocateOverlayId();
+    registerOverlayBack({
+      id: fsId,
+      isOpen: () => fullscreen,
+      onBack: () => { fullscreen = false; unregisterOverlayBack(fsId); },
+    });
     await flush();
-    expect(getIndex()).toBe(baseIndex + 1);
+    expect(getIndex()).toBe(viewerIndex + 1);
+
+    const ok = await navigateReplacingOverlayTrap({
+      query: { space: 'B1-01' },
+      state: { ufcimSpaceDepth: 1 },
+    });
+    await flush();
+    expect(ok).toBe(true);
+    expect(router.currentRoute.value.query.space).toBe('B1-01');
+    expect(getIndex()).toBe(viewerIndex + 2);
+
+    router.back();
+    await flush();
+    expect(router.currentRoute.value.query.space).toBeUndefined();
+    expect(fullscreen).toBe(true);
     expect(hasActiveOverlayTrap()).toBe(true);
 
-    open = false;
-    unregisterOverlayBack(id);
+    router.back();
     await flush();
-    expect(getIndex()).toBe(baseIndex);
-    expect(hasActiveOverlayTrap()).toBe(false);
+    expect(fullscreen).toBe(false);
+    expect(getIndex()).toBe(viewerIndex);
+    expect(router.currentRoute.value.path).toBe('/campus/benfica/viewer');
   });
 
-  it('overwrites the ephemeral trap on forward navigation instead of stacking above it', async () => {
-    const { router, entries } = createTestRouter();
+  it('strips trap key on forward replace, avoids reload ID collisions, and skips orphan trap on Forward', async () => {
+    const { router, entries, getIndex } = createTestRouter();
     await router.push('/campus/benfica/viewer');
     installOverlayBackGuard(router);
 
-    let open = true;
-    const id = allocateOverlayId();
-    registerOverlayBack({ id, isOpen: () => open, onBack: () => { open = false; } });
+    let drawerOpen = true;
+    const id1 = allocateOverlayId();
+    registerOverlayBack({
+      id: id1,
+      isOpen: () => drawerOpen,
+      onBack: () => { drawerOpen = false; unregisterOverlayBack(id1); },
+    });
     await flush();
-    const lenWithTrap = entries.length;
+    const firstTrapId = entries[getIndex()].state[TRAP_STATE_KEY];
+    expect(typeof firstTrapId).toBe('string');
 
-    open = false;
-    unregisterOverlayBack(id);
-    await router.push('/relatorios');
+    drawerOpen = false;
+    unregisterOverlayBack(id1);
+    await router.push('/notificacoes');
     await flush();
+    expect(router.currentRoute.value.path).toBe('/notificacoes');
+    expect(entries[getIndex()].state[TRAP_STATE_KEY]).toBeNull();
 
-    expect(router.currentRoute.value.path).toBe('/relatorios');
-    expect(hasActiveOverlayTrap()).toBe(false);
-    expect(entries.length).toBe(lenWithTrap);
+    resetOverlayBackForTests();
+    installOverlayBackGuard(router);
+    let drawer2Open = true;
+    const id2 = allocateOverlayId();
+    registerOverlayBack({
+      id: id2,
+      isOpen: () => drawer2Open,
+      onBack: () => { drawer2Open = false; unregisterOverlayBack(id2); },
+    });
+    await flush();
+    expect(entries[getIndex()].state[TRAP_STATE_KEY]).not.toBe(firstTrapId);
+
+    router.back();
+    await flush();
+    expect(drawer2Open).toBe(false);
+    const indexAfterClose = getIndex();
+
+    router.go(1);
+    await flush();
+    expect(getIndex()).toBe(indexAfterClose);
   });
 
-  it('supports prepareTrapReplace, popOverlayTrapWith, markRestoringCancelledPop, and navigateReplacingOverlayTrap', async () => {
+  it('re-pushes a sentinel when an overlay remains open across a forward route navigation', async () => {
+    const { router } = createTestRouter();
+    await router.push('/campus/benfica/viewer');
+    installOverlayBackGuard(router);
+
+    let stickyOpen = true;
+    const id = allocateOverlayId();
+    registerOverlayBack({
+      id,
+      isOpen: () => stickyOpen,
+      onBack: () => { stickyOpen = false; unregisterOverlayBack(id); },
+    });
+    await flush();
+
+    await router.push('/relatorios');
+    await flush();
+    expect(router.currentRoute.value.path).toBe('/relatorios');
+    expect(hasActiveOverlayTrap()).toBe(true);
+
+    router.back();
+    await flush();
+    expect(stickyOpen).toBe(false);
+  });
+
+  it('supports prepareTrapReplace, popOverlayTrapWith, markRestoringCancelledPop, and isPopstateNavigation', async () => {
     const { router, getIndex } = createTestRouter();
+    await router.push('/campus');
     await router.push('/campus/benfica/viewer?space=B1-01');
     installOverlayBackGuard(router);
     const indexBeforeMorph = getIndex();
@@ -186,21 +311,13 @@ describe('overlay-back controller', () => {
     expect(getIndex()).toBe(indexBeforeMorph);
     expect(router.currentRoute.value.query).toEqual({});
     expect(hasActiveOverlayTrap()).toBe(true);
-
-    await navigateReplacingOverlayTrap({ query: { space: 'B1-02' }, state: { ufcimSpaceFromViewer: true } });
-    await flush();
-    expect(router.currentRoute.value.query.space).toBe('B1-02');
-    expect(hasActiveOverlayTrap()).toBe(false);
+    expect(isPopstateNavigation()).toBe(false);
 
     markRestoringCancelledPop();
-    const id2 = allocateOverlayId();
-    let open2 = true;
-    registerOverlayBack({ id: id2, isOpen: () => open2, onBack: () => { open2 = false; } });
     await new Promise((r) => setTimeout(r, 150));
-    expect(hasActiveOverlayTrap()).toBe(true);
 
-    const popped = popOverlayTrapWith(0);
-    expect(popped).toBe(true);
+    open = false;
+    expect(popOverlayTrapWith(0)).toBe(true);
     await flush();
     expect(hasActiveOverlayTrap()).toBe(false);
   });

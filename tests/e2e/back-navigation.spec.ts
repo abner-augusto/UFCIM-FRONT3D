@@ -3,15 +3,15 @@ import type { Page } from '@playwright/test';
 
 const CAMPUS = 'benfica';
 
-async function waitForViewerAndRooms(page: Page): Promise<string> {
+async function waitForViewerAndRooms(page: Page): Promise<string[]> {
   await page.goto(`/#/campus/${CAMPUS}/viewer`);
   await expect(page.locator('.viewer-loading[role="status"]')).toBeHidden({ timeout: 25_000 });
-  const modelId = await page.waitForFunction(() => {
+  const rooms = await page.waitForFunction(() => {
     const harness = (window as unknown as { __ufcimViewer?: { listRooms: () => { modelId: string }[] } }).__ufcimViewer;
-    const rooms = harness?.listRooms() ?? [];
-    return rooms.length > 0 ? rooms[0].modelId : null;
+    const list = harness?.listRooms() ?? [];
+    return list.length >= 2 ? list.map((r) => r.modelId) : null;
   }, { timeout: 15_000 });
-  return modelId.jsonValue() as Promise<string>;
+  return rooms.jsonValue() as Promise<string[]>;
 }
 
 async function openRoomViaHarness(page: Page, modelId: string) {
@@ -43,7 +43,7 @@ test.describe('Global back navigation', () => {
   test.setTimeout(60_000);
 
   test('Viewer: RoomPopup closes back to maquete on browser Back and restores after SpaceReportView', async ({ professorPage: page }) => {
-    const modelId = await waitForViewerAndRooms(page);
+    const [modelId] = await waitForViewerAndRooms(page);
 
     await openRoomViaHarness(page, modelId);
     const popup = page.locator('.room-popup');
@@ -70,8 +70,74 @@ test.describe('Global back navigation', () => {
     await expect(page).toHaveURL(new RegExp(`#/campus/${CAMPUS}/viewer$`));
   });
 
+  test('Viewer: X and Esc close RoomPopup completely after visiting two spaces', async ({ professorPage: page }) => {
+    const [firstRoom, secondRoom] = await waitForViewerAndRooms(page);
+    const popup = page.locator('.room-popup');
+
+    await openRoomViaHarness(page, firstRoom);
+    await expect(popup).toBeVisible();
+    await expect.poll(() => currentHashSpace(page)).toBe(firstRoom);
+
+    await openRoomViaHarness(page, secondRoom);
+    await expect.poll(() => currentHashSpace(page)).toBe(secondRoom);
+
+    await popup.getByRole('button', { name: 'Fechar popup' }).click();
+    await expect(popup).toBeHidden();
+    await expect.poll(() => currentHashSpace(page)).toBeNull();
+    await expect(page).toHaveURL(new RegExp(`#/campus/${CAMPUS}/viewer$`));
+
+    await openRoomViaHarness(page, firstRoom);
+    await expect(popup).toBeVisible();
+    await expect.poll(() => currentHashSpace(page)).toBe(firstRoom);
+
+    await openRoomViaHarness(page, secondRoom);
+    await expect.poll(() => currentHashSpace(page)).toBe(secondRoom);
+
+    await page.keyboard.press('Escape');
+    await expect(popup).toBeHidden();
+    await expect.poll(() => currentHashSpace(page)).toBeNull();
+    await expect(page).toHaveURL(new RegExp(`#/campus/${CAMPUS}/viewer$`));
+  });
+
+  test('Viewer mobile: fullscreen + RoomPopup unwinds popup then fullscreen on Back', async ({ professorPage: page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/#/minhas-reservas');
+    await expect(page.getByRole('heading', { name: 'Minhas Reservas' })).toBeVisible();
+
+    const [modelId] = await waitForViewerAndRooms(page);
+    const fullscreenBtn = page.getByRole('button', { name: 'Tela cheia' });
+    await fullscreenBtn.dispatchEvent('click');
+    await expect(fullscreenBtn).toHaveAttribute('aria-pressed', 'true');
+
+    await openRoomViaHarness(page, modelId);
+    const popup = page.locator('.room-popup');
+    await expect(popup).toBeVisible();
+
+    await page.goBack();
+    await expect(popup).toBeHidden();
+    await expect(fullscreenBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(page).toHaveURL(new RegExp(`#/campus/${CAMPUS}/viewer$`));
+
+    await page.goBack();
+    await expect(fullscreenBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(page).toHaveURL(new RegExp(`#/campus/${CAMPUS}/viewer$`));
+
+    await fullscreenBtn.dispatchEvent('click');
+    await expect(fullscreenBtn).toHaveAttribute('aria-pressed', 'true');
+    await openRoomViaHarness(page, modelId);
+    await expect(popup).toBeVisible();
+
+    await popup.getByRole('button', { name: 'Fechar popup' }).click();
+    await expect(popup).toBeHidden();
+    await expect(fullscreenBtn).toHaveAttribute('aria-pressed', 'true');
+
+    await page.goBack();
+    await expect(fullscreenBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(page).toHaveURL(new RegExp(`#/campus/${CAMPUS}/viewer$`));
+  });
+
   test('SpaceReportView in-page Voltar returns to RoomPopup without creating a history loop', async ({ professorPage: page }) => {
-    const modelId = await waitForViewerAndRooms(page);
+    const [modelId] = await waitForViewerAndRooms(page);
 
     await openRoomViaHarness(page, modelId);
     const popup = page.locator('.room-popup');
@@ -99,7 +165,7 @@ test.describe('Global back navigation', () => {
       }),
     );
 
-    const modelId = await waitForViewerAndRooms(page);
+    const [modelId] = await waitForViewerAndRooms(page);
     await openRoomViaHarness(page, modelId);
     const popup = page.locator('.room-popup');
     await expect(popup).toBeVisible();
@@ -131,7 +197,7 @@ test.describe('Global back navigation', () => {
     await expect(page).toHaveURL(new RegExp(`#/campus/${CAMPUS}/viewer$`));
   });
 
-  test('SpaceBrowser filters sheet and NavDrawer dismiss cleanly on browser Back', async ({ studentPage: page }) => {
+  test('SpaceBrowser filters sheet, NavDrawer reload flow, and Back work cleanly', async ({ studentPage: page }) => {
     await page.setViewportSize({ width: 768, height: 900 });
     await page.goto(`/#/campus/${CAMPUS}/espacos`);
     await expect(page.getByRole('heading', { name: 'Buscar Espaços' })).toBeVisible();
@@ -150,13 +216,21 @@ test.describe('Global back navigation', () => {
     await drawer.getByRole('link', { name: 'Notificações' }).click();
     await expect(page).toHaveURL(/#\/notificacoes/);
 
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Notificações' })).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir menu' }).click();
+    await expect(drawer).toBeVisible();
+    await page.goBack();
+    await expect(drawer).toBeHidden();
+    await expect(page).toHaveURL(/#\/notificacoes/);
+
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`#/campus/${CAMPUS}/espacos`));
     await expect(drawer).toBeHidden();
   });
 
   test('Viewer: SearchSheet, EquipmentReportDialog steps, and BlockingTray all unwind cleanly on Back', async ({ staffPage: page }) => {
-    const modelId = await waitForViewerAndRooms(page);
+    const [modelId] = await waitForViewerAndRooms(page);
 
     await page.getByRole('button', { name: 'Pesquisar', exact: true }).click();
     const searchInput = page.getByRole('searchbox', { name: 'Pesquisar espaço' });

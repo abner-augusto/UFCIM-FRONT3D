@@ -151,9 +151,6 @@ const router = createRouter({
   ],
 });
 
-installOverlayBackGuard(router);
-router.beforeEach(authGuard);
-
 router.afterEach(async (to, from, failure) => {
   if (failure) return;
   document.title = `${to.meta.title} · UFCIM`;
@@ -161,6 +158,9 @@ router.afterEach(async (to, from, failure) => {
   await nextTick();
   focusPageHeading();
 });
+
+installOverlayBackGuard(router);
+router.beforeEach(authGuard);
 
 export default router;
 

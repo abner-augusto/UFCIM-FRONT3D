@@ -1,4 +1,12 @@
+import { nextTick } from 'vue';
 import type { LocationQueryRaw, RouteLocationNormalized, RouteLocationRaw, Router } from 'vue-router';
+import {
+  createHistoryWaiter,
+  createSessionNonce,
+  currentHistoryPosition,
+  hasInAppBackEntry,
+  readHistoryState,
+} from '@/router/history-state';
 
 export interface OverlayBackEntry {
   id: number;
@@ -6,78 +14,48 @@ export interface OverlayBackEntry {
   isOpen: () => boolean;
 }
 
-const TRAP_STATE_KEY = 'ufcimOverlayTrap';
+type TrapPhase = 'idle' | 'pushing' | 'popping' | 'handling-pop';
+type PopDirection = 'back' | 'forward' | 'unknown';
+
+export const TRAP_STATE_KEY = 'ufcimOverlayTrap';
 const HISTORY_IDLE_FALLBACK_MS = 120;
 
+let sessionNonce = createSessionNonce();
 let boundRouter: Router | null = null;
 let uninstallBeforeEach: (() => void) | null = null;
+let uninstallAfterEach: (() => void) | null = null;
+let uninstallHistoryListen: (() => void) | null = null;
 
 const stack: OverlayBackEntry[] = [];
 let nextEntryId = 1;
-let nextTrapId = 1;
-let activeTrapId: number | null = null;
-let pendingTrapPush = false;
-let pendingTrapPop = false;
-let pendingReplaceNextTrap = false;
-let pendingReplaceQuery: LocationQueryRaw | null = null;
+let trapCounter = 0;
+let activeTrapId: string | null = null;
+let activeTrapPosition: number | null = null;
+let phase: TrapPhase = 'idle';
+let activePopDirection: PopDirection | null = null;
+let nextTrapReplaceQuery: LocationQueryRaw | null = null;
 let pushScheduled = false;
 let popTimer: ReturnType<typeof setTimeout> | null = null;
 let reconciling = false;
 
-let historyIdlePromise: Promise<void> | null = null;
-let resolveHistoryIdle: (() => void) | null = null;
-let historyIdleTimer: ReturnType<typeof setTimeout> | null = null;
-let popstateCleanup: (() => void) | null = null;
+const historyWait = createHistoryWaiter(HISTORY_IDLE_FALLBACK_MS, () => {
+  if (phase === 'popping') phase = 'idle';
+});
 
-function readHistoryState(): Record<string, unknown> | null {
-  if (typeof window === 'undefined' || !window.history) return null;
-  const state = window.history.state;
-  return state && typeof state === 'object' ? (state as Record<string, unknown>) : null;
-}
-
-function currentTrapInHistory(): number | null {
+function currentTrapInHistory(): string | null {
   const value = readHistoryState()?.[TRAP_STATE_KEY];
-  return typeof value === 'number' ? value : null;
+  return typeof value === 'string' && value.length > 0 ? value : null;
 }
 
-function hasInAppBackEntry(): boolean {
-  const state = readHistoryState();
-  if (!state || !('back' in state)) return true;
-  return typeof state.back === 'string' && state.back.length > 0;
+function clearActiveTrap() {
+  activeTrapId = null;
+  activeTrapPosition = null;
 }
 
 function clearPopTimer() {
   if (!popTimer) return;
   clearTimeout(popTimer);
   popTimer = null;
-}
-
-function finishHistoryWait() {
-  if (historyIdleTimer) {
-    clearTimeout(historyIdleTimer);
-    historyIdleTimer = null;
-  }
-  if (popstateCleanup) {
-    popstateCleanup();
-    popstateCleanup = null;
-  }
-  const done = resolveHistoryIdle;
-  resolveHistoryIdle = null;
-  historyIdlePromise = null;
-  done?.();
-}
-
-function beginHistoryWait() {
-  finishHistoryWait();
-  historyIdlePromise = new Promise<void>((resolve) => {
-    resolveHistoryIdle = resolve;
-    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      const onPop = () => finishHistoryWait();
-      window.addEventListener('popstate', onPop, { once: true });
-      popstateCleanup = () => window.removeEventListener('popstate', onPop);
-    }
-    historyIdleTimer = setTimeout(finishHistoryWait, HISTORY_IDLE_FALLBACK_MS);
-  });
 }
 
 function pruneClosedEntries() {
@@ -87,38 +65,33 @@ function pruneClosedEntries() {
 }
 
 async function pushTrapEntry(router: Router): Promise<boolean> {
-  if (typeof router.isReady === 'function') {
-    await router.isReady();
-  }
+  if (typeof router.isReady === 'function') await router.isReady();
   pruneClosedEntries();
-  if (stack.length === 0 || router.currentRoute.value.matched.length === 0) {
-    return false;
-  }
+  if (stack.length === 0 || router.currentRoute.value.matched.length === 0) return false;
 
-  const trapId = nextTrapId++;
-  const useReplace = pendingReplaceNextTrap;
+  const trapId = `${sessionNonce}:${++trapCounter}`;
+  const replaceQuery = nextTrapReplaceQuery;
+  nextTrapReplaceQuery = null;
   const current = router.currentRoute.value;
-  const query = useReplace && pendingReplaceQuery !== null ? pendingReplaceQuery : current.query;
-  pendingReplaceNextTrap = false;
-  pendingReplaceQuery = null;
+  const target = {
+    path: current.path,
+    query: replaceQuery ?? current.query,
+    hash: current.hash,
+    force: true,
+    state: { [TRAP_STATE_KEY]: trapId },
+  };
 
-  pendingTrapPush = true;
+  phase = 'pushing';
   let failure: unknown;
   try {
-    const target = {
-      path: current.path,
-      query,
-      hash: current.hash,
-      force: true,
-      state: { [TRAP_STATE_KEY]: trapId },
-    };
-    failure = await (useReplace ? router.replace(target) : router.push(target));
+    failure = await (replaceQuery !== null ? router.replace(target) : router.push(target));
   } finally {
-    pendingTrapPush = false;
+    if (phase === 'pushing') phase = 'idle';
   }
 
   if (!failure && currentTrapInHistory() === trapId && hasInAppBackEntry()) {
     activeTrapId = trapId;
+    activeTrapPosition = currentHistoryPosition();
     return true;
   }
   return false;
@@ -127,28 +100,27 @@ async function pushTrapEntry(router: Router): Promise<boolean> {
 async function reconcileTrap() {
   pushScheduled = false;
   clearPopTimer();
-  if (reconciling || !boundRouter) return;
+  if (reconciling || !boundRouter || phase === 'handling-pop') return;
   reconciling = true;
-
   try {
     while (boundRouter) {
-      if (historyIdlePromise) await historyIdlePromise;
+      const wait = historyWait.current();
+      if (wait) await wait;
       pruneClosedEntries();
       const inHistory = currentTrapInHistory();
 
       if (stack.length > 0) {
         if (activeTrapId !== null && inHistory === activeTrapId) return;
-        const pushed = await pushTrapEntry(boundRouter);
-        if (!pushed) return;
+        if (!(await pushTrapEntry(boundRouter))) return;
         continue;
       }
 
       if (activeTrapId !== null) {
         const expected = activeTrapId;
-        activeTrapId = null;
+        clearActiveTrap();
         if (inHistory === expected && hasInAppBackEntry()) {
-          pendingTrapPop = true;
-          beginHistoryWait();
+          phase = 'popping';
+          void historyWait.begin();
           boundRouter.back();
           continue;
         }
@@ -164,21 +136,23 @@ function schedulePushReconcile() {
   clearPopTimer();
   if (pushScheduled || !boundRouter) return;
   pushScheduled = true;
-  queueMicrotask(() => {
-    void reconcileTrap();
-  });
+  queueMicrotask(() => { void reconcileTrap(); });
 }
 
 function schedulePopReconcile() {
   if (!boundRouter || stack.length > 0 || activeTrapId === null || popTimer) return;
-  popTimer = setTimeout(() => {
-    popTimer = null;
-    void reconcileTrap();
-  }, 0);
+  popTimer = setTimeout(() => { popTimer = null; void reconcileTrap(); }, 0);
 }
 
-export function allocateOverlayId(): number {
-  return nextEntryId++;
+export const allocateOverlayId = (): number => nextEntryId++;
+export const prepareTrapReplace = (query: LocationQueryRaw): void => { nextTrapReplaceQuery = query; };
+export const markRestoringCancelledPop = (): void => { void historyWait.begin(); };
+export const isPopstateNavigation = (): boolean => activePopDirection !== null;
+export const hasActiveOverlayTrap = (): boolean => activeTrapId !== null && currentTrapInHistory() === activeTrapId;
+
+export function hasOpenOverlays(): boolean {
+  pruneClosedEntries();
+  return stack.length > 0;
 }
 
 export function registerOverlayBack(entry: OverlayBackEntry): void {
@@ -194,109 +168,154 @@ export function unregisterOverlayBack(id: number): void {
   schedulePopReconcile();
 }
 
-export function prepareTrapReplace(query?: LocationQueryRaw): void {
-  pendingReplaceNextTrap = true;
-  pendingReplaceQuery = query ?? null;
-}
-
-export function markRestoringCancelledPop(): void {
-  beginHistoryWait();
-}
-
-export function hasActiveOverlayTrap(): boolean {
-  return activeTrapId !== null && currentTrapInHistory() === activeTrapId;
-}
-
 export function popOverlayTrapWith(extraBackSteps = 0): boolean {
   if (!boundRouter || !hasActiveOverlayTrap() || !hasInAppBackEntry()) return false;
   clearPopTimer();
-  activeTrapId = null;
-  pendingTrapPop = true;
-  beginHistoryWait();
+  clearActiveTrap();
+  phase = 'popping';
+  void historyWait.begin();
   boundRouter.go(-(1 + extraBackSteps));
   return true;
 }
 
-export async function navigateReplacingOverlayTrap(
-  location: RouteLocationRaw & { state?: Record<string, unknown> },
-): Promise<void> {
-  if (!boundRouter) return;
+export async function unwindHistorySteps(steps: number): Promise<void> {
+  if (!boundRouter || steps <= 0 || !hasInAppBackEntry()) return;
   clearPopTimer();
-  const shouldReplace = hasActiveOverlayTrap();
-  if (shouldReplace) activeTrapId = null;
-  const target = typeof location === 'string'
-    ? { path: location, replace: shouldReplace }
-    : { ...location, replace: shouldReplace || location.replace };
-  await boundRouter.push(target);
+  const wait = historyWait.begin();
+  boundRouter.go(-steps);
+  await wait;
 }
 
-function handleTrapPop(): boolean {
+export async function navigateReplacingOverlayTrap(
+  location: RouteLocationRaw & { state?: Record<string, unknown> },
+): Promise<boolean> {
+  if (!boundRouter) return false;
+  clearPopTimer();
+  await nextTick();
+  pruneClosedEntries();
+  const shouldReplace = hasActiveOverlayTrap() && stack.length === 0;
+  if (shouldReplace) clearActiveTrap();
+  const baseState = typeof location === 'object' && location && 'state' in location ? location.state : undefined;
+  const nextState = { ...baseState, [TRAP_STATE_KEY]: null };
+  const target = typeof location === 'string'
+    ? { path: location, replace: shouldReplace, state: nextState }
+    : { ...location, replace: shouldReplace || location.replace, state: nextState };
+  return !(await boundRouter.push(target));
+}
+
+async function handleTrapPop(): Promise<boolean> {
   clearPopTimer();
   pruneClosedEntries();
   if (stack.length === 0) {
-    activeTrapId = null;
+    clearActiveTrap();
     return true;
   }
-
-  stack[stack.length - 1].onBack();
-  pruneClosedEntries();
-
-  if (stack.length > 0) {
-    beginHistoryWait();
-    return false;
+  phase = 'handling-pop';
+  try {
+    stack[stack.length - 1].onBack();
+    await nextTick();
+    clearPopTimer();
+    pruneClosedEntries();
+    if (stack.length > 0) {
+      void historyWait.begin();
+      return false;
+    }
+    clearActiveTrap();
+    return true;
+  } finally {
+    if (phase === 'handling-pop') phase = 'idle';
   }
+}
 
-  activeTrapId = null;
+function handleOrphanTrap(direction: PopDirection): boolean {
+  if (direction === 'forward') return false;
+  if (direction === 'back' && hasInAppBackEntry() && boundRouter) {
+    const router = boundRouter;
+    setTimeout(() => {
+      if (activeTrapId !== null || stack.length > 0 || currentTrapInHistory() === null) return;
+      phase = 'popping';
+      void historyWait.begin();
+      router.back();
+    }, 0);
+  }
   return true;
+}
+
+function handlePopNavigation(popDirection: PopDirection, inHistory: string | null) {
+  if (activeTrapId !== null) {
+    const destPos = currentHistoryPosition();
+    if (activeTrapPosition !== null && destPos !== null && destPos >= activeTrapPosition) return true;
+    return inHistory !== activeTrapId ? handleTrapPop() : true;
+  }
+  return stack.length === 0 && inHistory !== null ? handleOrphanTrap(popDirection) : true;
 }
 
 function handleBeforeEach(to: RouteLocationNormalized, from: RouteLocationNormalized) {
-  if (pendingTrapPush) return true;
-  if (pendingTrapPop) {
-    pendingTrapPop = false;
-    finishHistoryWait();
+  if (phase === 'pushing') return true;
+  if (phase === 'popping') {
+    phase = 'idle';
+    historyWait.finish();
     return true;
   }
-  if (activeTrapId === null) return true;
+  const popDirection = activePopDirection;
+  const inHistory = currentTrapInHistory();
+  if (popDirection) return handlePopNavigation(popDirection, inHistory);
 
-  if (currentTrapInHistory() !== activeTrapId) {
-    return handleTrapPop();
-  }
-
-  if (to.fullPath !== from.fullPath) {
-    clearPopTimer();
-    activeTrapId = null;
-    stack.length = 0;
-    return { path: to.path, query: to.query, hash: to.hash, replace: true };
+  if (activeTrapId !== null && inHistory === activeTrapId && to.fullPath !== from.fullPath) {
+    pruneClosedEntries();
+    if (to.path !== from.path || stack.length === 0) {
+      clearPopTimer();
+      clearActiveTrap();
+      return { path: to.path, query: to.query, hash: to.hash, replace: true, state: { [TRAP_STATE_KEY]: null } };
+    }
   }
   return true;
 }
 
-export function installOverlayBackGuard(router: Router): () => void {
+function handleAfterEach() {
+  activePopDirection = null;
+  if (phase === 'idle' && activeTrapId === null) {
+    void nextTick(() => {
+      pruneClosedEntries();
+      if (stack.length > 0 && activeTrapId === null) schedulePushReconcile();
+    });
+  }
+}
+
+function detachListeners() {
   uninstallBeforeEach?.();
+  uninstallAfterEach?.();
+  uninstallHistoryListen?.();
+  uninstallBeforeEach = uninstallAfterEach = uninstallHistoryListen = null;
+}
+
+export function installOverlayBackGuard(router: Router): () => void {
+  detachListeners();
   boundRouter = router;
+  uninstallHistoryListen = router.options?.history?.listen?.((_to, _from, info) => {
+    activePopDirection = info.direction === 'forward' ? 'forward' : info.direction === 'back' ? 'back' : 'unknown';
+  }) ?? null;
   uninstallBeforeEach = router.beforeEach(handleBeforeEach);
+  uninstallAfterEach = router.afterEach(handleAfterEach);
   return () => {
-    uninstallBeforeEach?.();
-    uninstallBeforeEach = null;
+    detachListeners();
     if (boundRouter === router) boundRouter = null;
   };
 }
 
 export function resetOverlayBackForTests(): void {
-  uninstallBeforeEach?.();
-  uninstallBeforeEach = null;
+  detachListeners();
   boundRouter = null;
   stack.length = 0;
   nextEntryId = 1;
-  nextTrapId = 1;
-  activeTrapId = null;
-  pendingTrapPush = false;
-  pendingTrapPop = false;
-  pendingReplaceNextTrap = false;
-  pendingReplaceQuery = null;
+  trapCounter = 0;
+  sessionNonce = createSessionNonce();
+  clearActiveTrap();
+  phase = 'idle';
+  activePopDirection = null;
+  nextTrapReplaceQuery = null;
   pushScheduled = false;
   clearPopTimer();
   reconciling = false;
-  finishHistoryWait();
+  historyWait.finish();
 }

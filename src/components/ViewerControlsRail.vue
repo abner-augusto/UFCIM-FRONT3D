@@ -66,8 +66,8 @@ function focusOnOpen(open: Ref<boolean>, options: Ref<HTMLElement | null>) {
 
 focusOnOpen(dateTimePopoverOpen, dateOptionsRef);
 focusOnOpen(buildingPopoverOpen, buildingOptionsRef);
-useBackOverlay({ open: dateTimePopoverOpen, onBack: () => { dateTimePopoverOpen.value = false; } });
-useBackOverlay({ open: buildingPopoverOpen, onBack: () => { buildingPopoverOpen.value = false; } });
+useBackOverlay({ open: dateTimePopoverOpen, onBack: () => { dateTimePopoverOpen.value = false; }, closeWatcher: false });
+useBackOverlay({ open: buildingPopoverOpen, onBack: () => { buildingPopoverOpen.value = false; }, closeWatcher: false });
 
 const rangeOf = (key: PeriodKey) => `${TIME_SLOT_RANGES[key].startTime.slice(0, 2)}h–${TIME_SLOT_RANGES[key].endTime.slice(0, 2)}h`;
 
