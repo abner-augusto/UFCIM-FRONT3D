@@ -241,7 +241,8 @@ const {
           </div>
         </div>
 
-        <Transition :name="`step-${direction}`" mode="out-in">
+        <div class="dialog__steps">
+        <Transition :name="`step-${direction}`">
           <!-- Step 1: what has the problem -->
           <div v-if="step === 'target'" key="target" class="dialog__step">
             <p class="dialog__question">O que está com problema?</p>
@@ -363,6 +364,7 @@ const {
             </Button>
           </div>
         </Transition>
+        </div>
       </template>
     </DialogContent>
   </Dialog>
@@ -382,7 +384,6 @@ const {
   overflow-x: hidden;
   box-shadow: 0 12px 40px rgb(var(--shadow-color) / 0.18);
   position: relative;
-  animation: dialog-in 0.3s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
   padding-bottom: calc(1.5rem + var(--safe-bottom, 0px));
 }
 
@@ -396,9 +397,13 @@ const {
   margin: 0 auto 1rem;
 }
 
-@keyframes dialog-in {
-  from { opacity: 0; transform: translateY(28px) scale(0.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+.dialog__steps {
+  display: grid;
+}
+
+.dialog__steps > .dialog__step {
+  grid-area: 1 / 1;
+  min-width: 0;
 }
 
 .dialog__header {
@@ -454,7 +459,6 @@ const {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dialog { animation: none; }
   .step-forward-enter-active,
   .step-forward-leave-active,
   .step-back-enter-active,

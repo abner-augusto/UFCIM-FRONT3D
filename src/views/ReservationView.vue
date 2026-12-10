@@ -315,8 +315,10 @@ function handleContinue() {
           </div>
         </div>
 
-        <p v-if="errorMsg" class="state-error">{{ errorMsg }}</p>
-        <p v-if="validationError" class="state-error" role="alert">{{ validationError }}</p>
+        <div class="form-error-slot">
+          <p v-if="errorMsg" class="state-error">{{ errorMsg }}</p>
+          <p v-if="validationError" class="state-error" role="alert">{{ validationError }}</p>
+        </div>
 
         <div class="form-actions">
           <Button type="submit" class="continue-btn" :disabled="space.reservable === false">
@@ -414,6 +416,16 @@ function handleContinue() {
   margin: 0.2rem 0 0;
   font-size: 0.82rem;
   color: var(--muted-foreground);
+}
+
+/* Reserve a single line above the submit button so validation messages
+   don't shove the action button downward right after the user clicks it. */
+.form-error-slot {
+  min-height: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+.form-error-slot .state-error {
+  margin: 0;
 }
 
 /* Actions */

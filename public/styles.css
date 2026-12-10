@@ -22,9 +22,42 @@
   src: url('./assets/fonts/roboto/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWuYjammT.ttf') format('truetype');
 }
 
+@font-face {
+  font-family: 'Roboto Fallback';
+  font-style: normal;
+  font-weight: 400;
+  src: local('Arial'), local('Helvetica Neue'), local('Liberation Sans');
+  size-adjust: 97.76%;
+  ascent-override: 94.9%;
+  descent-override: 24.97%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Roboto Fallback';
+  font-style: normal;
+  font-weight: 500;
+  src: local('Arial'), local('Helvetica Neue'), local('Liberation Sans');
+  size-adjust: 98.35%;
+  ascent-override: 94.33%;
+  descent-override: 24.82%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Roboto Fallback';
+  font-style: normal;
+  font-weight: 700;
+  src: local('Arial Bold'), local('Arial'), local('Helvetica Neue Bold');
+  size-adjust: 101.7%;
+  ascent-override: 91.22%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
 :root,
 body {
-  font-family: 'Roboto', 'Segoe UI', sans-serif;
+  font-family: 'Roboto', 'Roboto Fallback', 'Segoe UI', sans-serif;
 }
 body {
   font-size-adjust: from-font;
@@ -38,7 +71,7 @@ body {
 /* Legacy floor-UI styles removed — now handled by ViewerDesktopControls.vue */
 
 .pin-label {
-  font: 600 0.75rem 'Roboto', sans-serif;
+  font: 600 0.75rem 'Roboto', 'Roboto Fallback', sans-serif;
   padding: 8px 5px;
   height: auto;
   background: rgba(255, 255, 255, 0.98);

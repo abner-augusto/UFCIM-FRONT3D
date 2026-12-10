@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { blockLabel } from '@/utils/space-labels';
 import { SPACE_TYPE_LABELS } from '@/types/space';
+import { formatDateShort } from '@/utils/date';
+import { pluralPt } from '@/utils/report-format';
 
 defineProps<{
   space: {
@@ -29,13 +31,13 @@ defineProps<{
         <span class="meta-sep">·</span>
         <span>{{ SPACE_TYPE_LABELS[space.type] ?? space.type }}</span>
         <span v-if="space.capacity != null" class="meta-sep">·</span>
-        <span v-if="space.capacity != null">{{ space.capacity }} pessoas</span>
+        <span v-if="space.capacity != null">{{ pluralPt(space.capacity, 'pessoa', 'pessoas') }}</span>
       </p>
     </div>
     <div class="header-range">
       <span class="range-label">Período</span>
-      <span class="range-dates">{{ range.startDate }} — {{ range.endDate }}</span>
-      <span class="range-days">({{ range.days }} dias)</span>
+      <span class="range-dates">{{ formatDateShort(range.startDate) }} — {{ formatDateShort(range.endDate) }}</span>
+      <span class="range-days">({{ pluralPt(range.days, 'dia', 'dias') }})</span>
     </div>
   </div>
 </template>
@@ -53,20 +55,28 @@ defineProps<{
   padding: 1.25rem;
 }
 
+.header-info {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
 .header-name {
   margin: 0;
   font-size: 1.2rem;
   font-weight: 700;
   color: var(--foreground);
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.4rem;
+  gap: 0.25rem 0.45rem;
+  overflow-wrap: anywhere;
 }
 
 .header-number {
   font-size: 0.8rem;
   font-weight: 500;
   color: var(--muted-foreground);
+  overflow-wrap: anywhere;
 }
 
 .header-meta {
@@ -85,12 +95,15 @@ defineProps<{
 
 .header-range {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.25rem 0.4rem;
   font-size: 0.82rem;
   background: var(--muted);
   border-radius: 8px;
   padding: 0.4rem 0.75rem;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
 }
 
 .range-label {

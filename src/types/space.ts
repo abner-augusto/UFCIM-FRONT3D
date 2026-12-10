@@ -41,5 +41,7 @@ export const SPACE_TYPE_LABELS: Record<string, string> = {
   classroom: 'Sala de Aula',
   study_room: 'Sala de Estudo',
   meeting_room: 'Sala de Reunião',
+  laboratory: 'Laboratório',
+  auditorium: 'Auditório',
   hall: 'Auditório',
 };

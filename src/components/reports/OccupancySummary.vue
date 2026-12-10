@@ -1,45 +1,49 @@
 <script setup lang="ts">
 import type { Summary } from '@/types/report';
-import { BarChart3, Calendar, DoorOpen } from '@lucide/vue';
+import { formatInt, formatPercent } from '@/utils/report-format';
+import { BarChart3, Calendar, DoorOpen, Users } from '@lucide/vue';
 
 defineProps<{
   summary: Summary;
+  thirdCard?: { label: string; value: number };
 }>();
 </script>
 
 <template>
   <div class="summary-cards">
     <div class="card">
-      <span class="card-icon"><BarChart3 :size="32" /></span>
+      <span class="card-icon" aria-hidden="true"><BarChart3 :size="32" /></span>
       <div class="card-body">
-        <span class="card-value">{{ summary.ocupacaoMedia }}%</span>
+        <span class="card-value">{{ formatPercent(summary.ocupacaoMedia) }}</span>
         <span class="card-label">Ocupação Média</span>
       </div>
     </div>
 
     <div class="card">
-      <span class="card-icon"><Calendar :size="32" /></span>
+      <span class="card-icon" aria-hidden="true"><Calendar :size="32" /></span>
       <div class="card-body">
-        <span class="card-value">{{ summary.totalReservas }}</span>
+        <span class="card-value">{{ formatInt(summary.totalReservas) }}</span>
         <span class="card-label">Total de Reservas</span>
       </div>
     </div>
 
     <div class="card">
-      <span class="card-icon"><DoorOpen :size="32" /></span>
+      <span class="card-icon" aria-hidden="true">
+        <Users v-if="thirdCard" :size="32" />
+        <DoorOpen v-else :size="32" />
+      </span>
       <div class="card-body">
-        <span class="card-value">{{ summary.salasUsadas }}</span>
-        <span class="card-label">Salas Usadas</span>
+        <span class="card-value">{{ formatInt(thirdCard ? thirdCard.value : summary.salasUsadas) }}</span>
+        <span class="card-label">{{ thirdCard ? thirdCard.label : 'Salas Usadas' }}</span>
       </div>
     </div>
-
   </div>
 </template>
 
 <style scoped>
 .summary-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: 1rem;
 }
 
@@ -51,6 +55,7 @@ defineProps<{
   display: flex;
   align-items: center;
   gap: 1rem;
+  min-width: 0;
 }
 
 .card-icon {
@@ -69,6 +74,8 @@ defineProps<{
   font-weight: 700;
   color: var(--foreground);
   line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .card-label {

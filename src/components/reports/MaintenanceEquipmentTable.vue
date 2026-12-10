@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
   EQUIPMENT_STATUS_LABELS,
   SEVERITY_SHORT_LABELS,
@@ -9,9 +9,13 @@ import {
 } from '@/types/maintenance-history';
 import { formatDays, sortMaintenanceRows, type MaintenanceSortKey } from '@/utils/maintenance-history';
 import { formatDateTime } from '@/utils/date';
+import { formatInt } from '@/utils/report-format';
 import { roomLabel, blockLabel } from '@/utils/space-labels';
+import { Button } from '@/components/ui/button';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import StatusBadge, { type StatusBadgeVariant } from '@/components/StatusBadge.vue';
+
+const PAGE_SIZE = 50;
 
 const props = defineProps<{
   rows: MaintenanceEquipmentRow[];
@@ -20,7 +24,17 @@ const props = defineProps<{
 const emit = defineEmits<{ select: [id: string] }>();
 
 const sortBy = ref<MaintenanceSortKey>('criticality');
+const page = ref(1);
 const sortedRows = computed(() => sortMaintenanceRows(props.rows, sortBy.value));
+const totalPages = computed(() => Math.max(1, Math.ceil(sortedRows.value.length / PAGE_SIZE)));
+const pagedRows = computed(() => {
+  const start = (page.value - 1) * PAGE_SIZE;
+  return sortedRows.value.slice(start, start + PAGE_SIZE);
+});
+
+watch([() => props.rows, sortBy], () => {
+  page.value = 1;
+});
 
 const STATUS_VARIANT: Record<EquipmentStatus, StatusBadgeVariant> = {
   working: 'success',
@@ -71,7 +85,7 @@ function locationLabel(row: MaintenanceEquipmentRow): string {
         </thead>
         <tbody>
           <tr
-            v-for="row in sortedRows"
+            v-for="row in pagedRows"
             :key="row.id"
             class="border-border hover:bg-accent focus-visible:bg-accent cursor-pointer border-b transition-colors outline-none"
             :class="{ 'bg-accent': row.id === selectedId }"
@@ -81,33 +95,33 @@ function locationLabel(row: MaintenanceEquipmentRow): string {
             @keydown.enter.prevent="emit('select', row.id)"
             @keydown.space.prevent="emit('select', row.id)"
           >
-            <td class="px-3 py-2.5">
-              <div class="text-foreground font-medium">{{ row.name }}</div>
-              <div class="text-muted-foreground text-[0.72rem]">
-                {{ row.assetId }}
-                <StatusBadge v-if="row.isRecurrent" variant="violet" class="ml-1">Reincidente</StatusBadge>
+            <td class="max-w-[18rem] px-3 py-2.5">
+              <div class="text-foreground line-clamp-2 font-medium [overflow-wrap:anywhere]" :title="row.name">{{ row.name }}</div>
+              <div class="text-muted-foreground flex flex-wrap items-center gap-1 text-[0.72rem] [overflow-wrap:anywhere]">
+                <span>{{ row.assetId }}</span>
+                <StatusBadge v-if="row.isRecurrent" variant="violet">Reincidente</StatusBadge>
               </div>
             </td>
-            <td class="text-foreground px-3 py-2.5">{{ locationLabel(row) }}</td>
-            <td class="px-3 py-2.5">
+            <td class="text-foreground max-w-[14rem] px-3 py-2.5 [overflow-wrap:anywhere]">{{ locationLabel(row) }}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap">
               <StatusBadge :variant="STATUS_VARIANT[row.status] ?? 'muted'">
                 {{ EQUIPMENT_STATUS_LABELS[row.status] ?? row.status }}
               </StatusBadge>
             </td>
-            <td class="text-foreground px-3 py-2.5">
-              {{ row.reportCount }}
-              <span v-if="row.openCount > 0" class="text-muted-foreground text-[0.72rem]">({{ row.openCount }} em aberto)</span>
+            <td class="text-foreground px-3 py-2.5 whitespace-nowrap tabular-nums">
+              {{ formatInt(row.reportCount) }}
+              <span v-if="row.openCount > 0" class="text-muted-foreground text-[0.72rem]">({{ formatInt(row.openCount) }} em aberto)</span>
             </td>
             <td class="px-3 py-2.5">
               <template v-if="row.lastReportAt">
-                <div class="text-foreground">{{ formatDateTime(row.lastReportAt) }}</div>
+                <div class="text-foreground whitespace-nowrap tabular-nums">{{ formatDateTime(row.lastReportAt) }}</div>
                 <StatusBadge v-if="row.lastSeverity" :variant="SEVERITY_VARIANT[row.lastSeverity]">
                   {{ SEVERITY_SHORT_LABELS[row.lastSeverity] }}
                 </StatusBadge>
               </template>
               <span v-else class="text-muted-foreground">—</span>
             </td>
-            <td class="text-foreground px-3 py-2.5 whitespace-nowrap">{{ formatDays(row.timeInBrokenDays) }}</td>
+            <td class="text-foreground px-3 py-2.5 whitespace-nowrap tabular-nums">{{ formatDays(row.timeInBrokenDays) }}</td>
           </tr>
           <tr v-if="rows.length === 0">
             <td colspan="6" class="text-muted-foreground px-3 py-8 text-center">
@@ -117,5 +131,15 @@ function locationLabel(row: MaintenanceEquipmentRow): string {
         </tbody>
       </table>
     </div>
+    <nav v-if="totalPages > 1" class="border-border mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t pt-3" aria-label="Paginação de equipamentos">
+      <span class="text-muted-foreground text-[0.8rem] tabular-nums">
+        Mostrando {{ formatInt((page - 1) * PAGE_SIZE + 1) }}–{{ formatInt(Math.min(page * PAGE_SIZE, sortedRows.length)) }}
+        de {{ formatInt(sortedRows.length) }}
+      </span>
+      <div class="flex gap-2">
+        <Button type="button" variant="outline" size="sm" :disabled="page <= 1" @click="page--">Anterior</Button>
+        <Button type="button" variant="outline" size="sm" :disabled="page >= totalPages" @click="page++">Próxima</Button>
+      </div>
+    </nav>
   </div>
 </template>

@@ -6,6 +6,7 @@ import { api } from '@/services/api';
 import type { SpaceReportData } from '@/types/report';
 import type { Summary } from '@/types/report';
 import SpaceReportHeader from '@/components/reports/SpaceReportHeader.vue';
+import SpaceReportHeaderSkeleton from '@/components/reports/SpaceReportHeaderSkeleton.vue';
 import OccupancySummary from '@/components/reports/OccupancySummary.vue';
 import DailyOccupancyChart from '@/components/reports/DailyOccupancyChart.vue';
 import HourlyHeatmap from '@/components/reports/HourlyHeatmap.vue';
@@ -124,6 +125,7 @@ const todayStr = computed(() => campusISODate());
     </header>
 
     <SpaceReportHeader v-if="report" :space="report.space" :range="report.range" />
+    <SpaceReportHeaderSkeleton v-else-if="loading" />
 
     <section class="filter-row">
       <div class="presets">
@@ -144,22 +146,6 @@ const todayStr = computed(() => campusISODate());
     </section>
 
     <div v-if="loading" class="report-skeleton" role="status" aria-label="Carregando relatório">
-      <div class="space-report-header" aria-hidden="true">
-        <div class="header-info flex-1">
-          <div class="flex h-8 items-center">
-            <Skeleton class="h-5 w-52 rounded" />
-          </div>
-          <div class="mt-1 flex h-5 items-center">
-            <Skeleton class="h-3 w-44 rounded" />
-          </div>
-        </div>
-        <div class="header-range" aria-hidden="true">
-          <Skeleton class="h-3 w-14 rounded" />
-          <Skeleton class="h-3 w-32 rounded" />
-          <Skeleton class="h-3 w-12 rounded" />
-        </div>
-      </div>
-
       <div class="summary-cards" aria-hidden="true">
         <div v-for="n in 3" :key="n" class="card">
           <Skeleton class="size-10 shrink-0 rounded-xl" />
@@ -195,7 +181,10 @@ const todayStr = computed(() => campusISODate());
     <p v-else-if="errorMsg" class="state-error">{{ errorMsg }}</p>
 
     <template v-else-if="report">
-      <OccupancySummary :summary="adaptedSummary" />
+      <OccupancySummary
+        :summary="adaptedSummary"
+        :third-card="{ label: 'Usuários distintos', value: report.summary.distinctUsersWhoReserved }"
+      />
 
       <section class="report-section">
         <h2>Ocupação por dia</h2>

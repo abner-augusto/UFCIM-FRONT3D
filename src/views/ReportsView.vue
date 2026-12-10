@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { defaultReportPeriod } from '@/utils/date';
+import { formatInt } from '@/utils/report-format';
 import { computed, ref, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { api } from '@/services/api';
@@ -29,13 +30,26 @@ const currentFilters = ref<{
   department: string;
 } | null>(null);
 
+const TOP_BAR_SPACES = 12;
+
+const topSpaces = computed(() => {
+  const list = report.value?.spaces ?? [];
+  return [...list].sort((a, b) => b.reservas - a.reservas).slice(0, TOP_BAR_SPACES);
+});
+
+const barSubtitle = computed(() => {
+  const total = report.value?.spaces.length ?? 0;
+  if (total <= TOP_BAR_SPACES) return undefined;
+  return `Top ${TOP_BAR_SPACES} de ${formatInt(total)} salas por reservas — veja todas na tabela abaixo.`;
+});
+
 const reservationsDataset = computed(() => {
   void isDark.value;
   const colors = chartColors();
   return [
     {
       label: 'Reservas',
-      data: report.value?.spaces.map((s) => s.reservas) ?? [],
+      data: topSpaces.value.map((s) => s.reservas),
       backgroundColor: colors.chart1,
     },
   ];
@@ -143,8 +157,10 @@ onMounted(async () => {
       </div>
 
       <BarChart
-        :labels="report.spaces.map((s) => s.nome || s.numero)"
+        :labels="topSpaces.map((s) => s.nome || s.numero)"
         :datasets="reservationsDataset"
+        :subtitle="barSubtitle"
+        horizontal
       />
 
       <SpacesTable :spaces="report.spaces" />

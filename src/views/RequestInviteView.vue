@@ -162,9 +162,11 @@ async function handleSubmit() {
           />
         </div>
 
-        <div id="turnstile-container" class="mt-2 flex min-h-[65px] justify-center"></div>
+        <div id="turnstile-container" class="mt-2 flex min-h-[72px] items-center justify-center"></div>
 
-        <p v-if="errorMsg" class="text-destructive m-0 text-sm" role="alert">{{ errorMsg }}</p>
+        <div class="min-h-5">
+          <p v-if="errorMsg" class="text-destructive m-0 text-sm" role="alert">{{ errorMsg }}</p>
+        </div>
 
         <Button type="submit" class="mt-1 h-11" :disabled="loading">
           {{ loading ? 'Enviando...' : 'Solicitar convite' }}

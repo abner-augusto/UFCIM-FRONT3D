@@ -47,48 +47,36 @@ const chartData = computed(() => {
   };
 });
 
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    tooltip: {
-      callbacks: {
-        afterBody: (items: TooltipItem<'bar'>[]) => {
-          const idx = items[0].dataIndex;
-          const d = props.data[idx];
-          return [
-            `Reservas: ${d.reservations}`,
-            `Bloqueios: ${d.blockings}`,
-          ];
-        },
+function formatTooltipBody(items: TooltipItem<'bar'>[]) {
+  const d = props.data[items[0].dataIndex];
+  return [
+    `Reservas: ${d.reservations.toLocaleString('pt-BR')}`,
+    `Bloqueios: ${d.blockings.toLocaleString('pt-BR')}`,
+  ];
+}
+
+const chartOptions = computed(() => {
+  void isDark.value;
+  const c = chartColors();
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { tooltip: { callbacks: { afterBody: formatTooltipBody } } },
+    scales: {
+      y: {
+        beginAtZero: true,
+        suggestedMax: 100,
+        grid: { color: c.grid },
+        title: { display: true, text: '%', color: c.mutedText },
+        ticks: { stepSize: 20, color: c.mutedText },
+      },
+      x: {
+        grid: { display: false },
+        ticks: { color: c.mutedText, maxTicksLimit: 10, maxRotation: 45, font: { size: 10 } },
       },
     },
-  },
-  scales: {
-    y: {
-      beginAtZero: true,
-      max: 100,
-      title: {
-        display: true,
-        text: '%',
-      },
-      ticks: {
-        stepSize: 20,
-      },
-    },
-    x: {
-      grid: {
-        display: false,
-      },
-      ticks: {
-        maxRotation: 45,
-        font: {
-          size: 10,
-        },
-      },
-    },
-  },
-};
+  };
+});
 </script>
 
 <template>

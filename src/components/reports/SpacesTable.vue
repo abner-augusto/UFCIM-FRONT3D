@@ -1,8 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { SpaceReport } from '@/types/report';
+import { SPACE_TYPE_LABELS } from '@/types/space';
+import { formatInt, formatPercent } from '@/utils/report-format';
+import { Button } from '@/components/ui/button';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+
+const PAGE_SIZE = 50;
 
 const props = defineProps<{
   spaces: SpaceReport[];
@@ -12,6 +17,7 @@ const router = useRouter();
 
 type SortKey = 'default' | 'reservas' | 'taxa' | 'capacidade';
 const sortBy = ref<SortKey>('default');
+const page = ref(1);
 
 // Sort a copy so the incoming order (número/bloco, from the backend) is the
 // 'default' baseline. Array.sort is stable, so ties keep that order.
@@ -29,6 +35,16 @@ const sortedSpaces = computed(() => {
   }
 });
 
+const totalPages = computed(() => Math.max(1, Math.ceil(sortedSpaces.value.length / PAGE_SIZE)));
+const pagedSpaces = computed(() => {
+  const start = (page.value - 1) * PAGE_SIZE;
+  return sortedSpaces.value.slice(start, start + PAGE_SIZE);
+});
+
+watch([() => props.spaces, sortBy], () => {
+  page.value = 1;
+});
+
 function goToReport(spaceId: string) {
   router.push({ name: 'space-report', params: { spaceId } });
 }
@@ -37,6 +53,10 @@ function taxaClass(taxa: number): string {
   if (taxa >= 75) return 'taxa--alta';
   if (taxa >= 40) return 'taxa--media';
   return 'taxa--baixa';
+}
+
+function spaceTypeLabel(tipo: string): string {
+  return SPACE_TYPE_LABELS[tipo] ?? tipo;
 }
 </script>
 
@@ -69,16 +89,23 @@ function taxaClass(taxa: number): string {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="s in sortedSpaces" :key="s.id" class="space-row" @click="goToReport(s.id)">
-            <td class="cell-name"><router-link :to="{ name: 'space-report', params: { spaceId: s.id } }" @click.stop>{{ s.nome }}</router-link></td>
-            <td>{{ s.numero }}</td>
-            <td>{{ s.bloco }}</td>
-            <td>{{ s.tipo }}</td>
-            <td>{{ s.capacidade }}</td>
-            <td>{{ s.reservas }}</td>
-            <td>
+          <tr v-for="s in pagedSpaces" :key="s.id" class="space-row" @click="goToReport(s.id)">
+            <td class="cell-name">
+              <router-link
+                :to="{ name: 'space-report', params: { spaceId: s.id } }"
+                class="cell-name__link"
+                :title="s.nome"
+                @click.stop
+              >{{ s.nome }}</router-link>
+            </td>
+            <td class="cell-code" :title="s.numero">{{ s.numero }}</td>
+            <td class="cell-meta" :title="s.bloco">{{ s.bloco }}</td>
+            <td class="cell-nowrap">{{ spaceTypeLabel(s.tipo) }}</td>
+            <td class="cell-num">{{ formatInt(s.capacidade) }}</td>
+            <td class="cell-num">{{ formatInt(s.reservas) }}</td>
+            <td class="cell-nowrap">
               <span class="taxa-badge" :class="taxaClass(s.taxaOcupacao)">
-                {{ s.taxaOcupacao }}%
+                {{ formatPercent(s.taxaOcupacao) }}
               </span>
             </td>
           </tr>
@@ -88,6 +115,16 @@ function taxaClass(taxa: number): string {
         </tbody>
       </table>
     </div>
+    <nav v-if="totalPages > 1" class="table-pager" aria-label="Paginação de salas">
+      <span class="table-pager__info">
+        Mostrando {{ formatInt((page - 1) * PAGE_SIZE + 1) }}–{{ formatInt(Math.min(page * PAGE_SIZE, sortedSpaces.length)) }}
+        de {{ formatInt(sortedSpaces.length) }}
+      </span>
+      <div class="table-pager__actions">
+        <Button type="button" variant="outline" size="sm" :disabled="page <= 1" @click="page--">Anterior</Button>
+        <Button type="button" variant="outline" size="sm" :disabled="page >= totalPages" @click="page++">Próxima</Button>
+      </div>
+    </nav>
   </div>
 </template>
 
@@ -164,6 +201,34 @@ function taxaClass(taxa: number): string {
 .cell-name {
   font-weight: 500;
   color: var(--foreground);
+  max-width: 18rem;
+}
+
+.cell-name__link {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.cell-code {
+  max-width: 10rem;
+  overflow-wrap: anywhere;
+}
+
+.cell-meta {
+  max-width: 11rem;
+  overflow-wrap: anywhere;
+}
+
+.cell-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cell-nowrap {
+  white-space: nowrap;
 }
 
 .space-row {
@@ -182,6 +247,30 @@ function taxaClass(taxa: number): string {
   border-radius: 999px;
   font-size: 0.78rem;
   font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.table-pager__info {
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.table-pager__actions {
+  display: flex;
+  gap: 0.5rem;
 }
 
 .taxa--alta {

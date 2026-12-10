@@ -36,6 +36,7 @@ const chartData = computed(() => {
       {
         label: 'Ocupação (%)',
         data: props.data.map((d) => d.ocupacao),
+        yAxisID: 'y',
         borderColor: c.chart1,
         backgroundColor: `color-mix(in srgb, ${c.chart1} 12%, transparent)`,
         fill: true,
@@ -46,6 +47,7 @@ const chartData = computed(() => {
       {
         label: 'Reservas',
         data: props.data.map((d) => d.reservas),
+        yAxisID: 'y1',
         borderColor: c.chart2,
         backgroundColor: `color-mix(in srgb, ${c.chart2} 12%, transparent)`,
         fill: true,
@@ -69,13 +71,23 @@ const chartOptions = computed(() => {
     },
     scales: {
       y: {
+        type: 'linear' as const,
+        position: 'left' as const,
         beginAtZero: true,
+        suggestedMax: 100,
         grid: { color: c.grid },
+        ticks: { color: c.mutedText, callback: (v: string | number) => `${v}%` },
+      },
+      y1: {
+        type: 'linear' as const,
+        position: 'right' as const,
+        beginAtZero: true,
+        grid: { drawOnChartArea: false },
         ticks: { color: c.mutedText },
       },
       x: {
         grid: { display: false },
-        ticks: { color: c.mutedText },
+        ticks: { color: c.mutedText, maxTicksLimit: 8 },
       },
     },
     plugins: {

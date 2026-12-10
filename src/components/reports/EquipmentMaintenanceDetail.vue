@@ -7,6 +7,7 @@ import {
 } from '@/types/maintenance-history';
 import { formatDays, formatHours } from '@/utils/maintenance-history';
 import { formatDateShort, campusISODate } from '@/utils/date';
+import { pluralPt } from '@/utils/report-format';
 import { roomLabel, blockLabel } from '@/utils/space-labels';
 import { useDarkMode } from '@/composables/useDarkMode';
 import { chartColors } from '@/lib/chartColors';
@@ -48,20 +49,16 @@ const cards = computed(() => {
   ];
 });
 
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
 const countsLine = computed(() => {
   const s = props.report?.summary;
   if (!s) return '';
   return [
-    plural(s.reportCount, 'reporte', 'reportes'),
-    plural(s.openCount, 'em aberto', 'em aberto'),
-    plural(s.resolvedCount, 'resolvido', 'resolvidos'),
-    plural(s.dismissedCount, 'descartado', 'descartados'),
-    `deu defeito ${plural(s.breakdownCount, 'vez', 'vezes')}`,
-    `voltou a funcionar ${plural(s.repairCount, 'vez', 'vezes')}`,
+    pluralPt(s.reportCount, 'reporte', 'reportes'),
+    pluralPt(s.openCount, 'em aberto', 'em aberto'),
+    pluralPt(s.resolvedCount, 'resolvido', 'resolvidos'),
+    pluralPt(s.dismissedCount, 'descartado', 'descartados'),
+    `deu defeito ${pluralPt(s.breakdownCount, 'vez', 'vezes')}`,
+    `voltou a funcionar ${pluralPt(s.repairCount, 'vez', 'vezes')}`,
   ].join(' · ');
 });
 
@@ -84,8 +81,8 @@ const chartDatasets = computed(() => {
       <div class="min-w-0">
         <p class="text-muted-foreground m-0 text-[0.7rem] font-bold tracking-[0.06em] uppercase">Equipamento</p>
         <template v-if="report">
-          <h2 id="equipment-detail-title" class="text-foreground m-0 text-[1.2rem] font-bold">{{ report.equipment.name }}</h2>
-          <p class="text-muted-foreground m-0 text-[0.85rem]">
+          <h2 id="equipment-detail-title" class="text-foreground m-0 text-[1.2rem] font-bold [overflow-wrap:anywhere]">{{ report.equipment.name }}</h2>
+          <p class="text-muted-foreground m-0 text-[0.85rem] [overflow-wrap:anywhere]">
             {{ report.equipment.assetId }}<template v-if="location"> · {{ location }}</template>
             · {{ EQUIPMENT_STATUS_LABELS[report.equipment.status] ?? report.equipment.status }}
           </p>
@@ -93,7 +90,7 @@ const chartDatasets = computed(() => {
         <Skeleton v-else-if="loading" class="mt-1 h-6 w-48 rounded" />
         <h2 v-else id="equipment-detail-title" class="text-foreground m-0 text-[1.2rem] font-bold">Detalhes</h2>
       </div>
-      <Button variant="ghost" size="icon" aria-label="Fechar detalhes" @click="emit('close')"><X :size="20" /></Button>
+      <Button variant="ghost" size="icon" class="shrink-0" aria-label="Fechar detalhes" @click="emit('close')"><X :size="20" /></Button>
     </div>
 
     <div v-if="loading" class="flex flex-col gap-4" role="status" aria-label="Carregando detalhes do equipamento">

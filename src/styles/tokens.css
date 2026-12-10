@@ -78,7 +78,7 @@
   --shadow-color: 0 0 0;  /* r g b channels for rgb(... / a) shadows */
 
   /* ── Typography ──────────────────────────────────────── */
-  --font-body: 'Roboto', 'Segoe UI', sans-serif;
+  --font-body: 'Roboto', 'Roboto Fallback', 'Segoe UI', sans-serif;
 
   /* ── Layout ──────────────────────────────────────────── */
   --top-bar-h:      3.5rem;

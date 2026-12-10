@@ -64,13 +64,17 @@ function handleLogout() {
 
     <Card v-if="loading" class="mb-6 gap-0 overflow-hidden py-0" aria-busy="true" aria-label="Carregando perfil">
       <div
-        v-for="row in 4"
+        v-for="row in 5"
         :key="row"
         class="flex items-center justify-between px-5 py-3.5"
-        :class="{ 'border-b': row < 4 }"
+        :class="{ 'border-b': row < 5 }"
       >
-        <Skeleton class="h-4 w-20" />
-        <Skeleton class="h-4" :class="row % 2 ? 'w-40' : 'w-28'" />
+        <div class="flex h-5 items-center">
+          <Skeleton class="h-3.5 w-20" />
+        </div>
+        <div class="flex h-5 items-center">
+          <Skeleton class="h-3.5" :class="row % 2 ? 'w-40' : 'w-28'" />
+        </div>
       </div>
     </Card>
     <div v-else-if="errorMsg" class="text-destructive text-sm" role="alert">{{ errorMsg }}</div>

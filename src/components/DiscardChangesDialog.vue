@@ -110,14 +110,6 @@ useCloseWatcher(() => props.open, handleKeep);
   padding-bottom: calc(1.5rem + var(--safe-bottom, 0px));
 }
 
-.discard-dialog[data-state="open"] {
-  animation: discard-dialog-in 0.25s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
-}
-
-.discard-dialog[data-state="closed"] {
-  animation: discard-dialog-out 0.16s ease-in both;
-}
-
 .discard-dialog::before {
   content: '';
   display: block;
@@ -181,22 +173,5 @@ useCloseWatcher(() => props.open, handleKeep);
   .discard-dialog__button {
     width: 100%;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .discard-dialog[data-state="open"],
-  .discard-dialog[data-state="closed"] {
-    animation: none !important;
-  }
-}
-
-@keyframes discard-dialog-in {
-  from { opacity: 0; translate: 0 20px; scale: 0.96; }
-  to { opacity: 1; translate: 0 0; scale: 1; }
-}
-
-@keyframes discard-dialog-out {
-  from { opacity: 1; translate: 0 0; scale: 1; }
-  to { opacity: 0; translate: 0 10px; scale: 0.97; }
 }
 </style>

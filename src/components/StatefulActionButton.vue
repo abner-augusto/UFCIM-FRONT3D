@@ -57,11 +57,17 @@ function onClick() {
     :aria-busy="status === 'submitting'"
     @click="onClick"
   >
-    <Transition name="stateful-action-label" mode="out-in">
-      <span :key="label" class="stateful-action-button__label">
-        {{ label }}
-      </span>
-    </Transition>
+    <span class="stateful-action-button__labels">
+      <span class="stateful-action-button__sizer" aria-hidden="true">{{ idleLabel }}</span>
+      <span class="stateful-action-button__sizer" aria-hidden="true">{{ submittingLabel }}</span>
+      <span class="stateful-action-button__sizer" aria-hidden="true">{{ successLabel }}</span>
+      <span class="stateful-action-button__sizer" aria-hidden="true">{{ errorLabel }}</span>
+      <Transition name="stateful-action-label">
+        <span :key="label" class="stateful-action-button__label">
+          {{ label }}
+        </span>
+      </Transition>
+    </span>
   </Button>
 </template>
 
@@ -124,7 +130,21 @@ function onClick() {
   box-shadow: 0 0 0 4px var(--action-button-shadow);
 }
 
+.stateful-action-button__labels {
+  display: inline-grid;
+  align-items: center;
+  justify-items: center;
+}
+
+.stateful-action-button__sizer {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
 .stateful-action-button__label {
+  grid-area: 1 / 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;

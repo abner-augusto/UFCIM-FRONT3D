@@ -410,7 +410,7 @@ function handleToggle() {
   gap: 0.5rem;
   flex-shrink: 0;
 }
-.status-label { font-size: 0.75rem; font-weight: 600; }
+.status-label { font-size: 0.75rem; font-weight: 600; min-width: 5.5rem; text-align: right; }
 .status-label--loading { color: var(--muted-foreground); font-weight: 500; }
 .expand-chevron { font-size: 1.1rem; color: var(--muted-foreground); transform: rotate(90deg); display: inline-block; }
 .expand-chevron.rotated { transform: rotate(-90deg); }

@@ -53,7 +53,11 @@ defineEmits<{
       <NativeSelectOption value="afternoon">Tarde (13h–18h)</NativeSelectOption>
       <NativeSelectOption value="evening">Noite (19h–22h)</NativeSelectOption>
     </NativeSelect>
-    <span v-if="loading" class="text-primary mt-1 block text-[0.72rem]">Atualizando...</span>
+    <span
+      class="text-primary mt-1 block min-h-4 text-[0.72rem] leading-4"
+      :class="{ invisible: !loading }"
+      :aria-hidden="!loading"
+    >Atualizando...</span>
 
     <div class="mt-2 flex gap-3 max-[480px]:hidden">
       <span class="flex items-center gap-[3px] text-[0.72rem] text-muted-foreground">

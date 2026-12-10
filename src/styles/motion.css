@@ -122,3 +122,200 @@
     clip-path: circle(var(--theme-transition-radius) at var(--theme-transition-x) var(--theme-transition-y));
   }
 }
+
+/* ============================================================
+   Interruptible overlay transitions (reka-ui / vaul-vue)
+   Visual motion uses CSS transitions + @starting-style so closing mid-open
+   (or reopening mid-close) reverses from the element's current transform and
+   opacity instead of snapping to 100% open like @keyframes do.
+   reka-ui's Presence waits for `animationend` before unmounting, so closed
+   states attach a no-op timing keyframe (`reka-presence-exit`) matching the
+   exit transition duration without touching any visual property.
+   ============================================================ */
+@keyframes reka-presence-exit {
+  to {
+    --reka-presence-exit: 1;
+  }
+}
+
+.ui-overlay-motion {
+  opacity: 1;
+  transition: opacity 180ms var(--ease-out-quart, ease-out);
+}
+@starting-style {
+  .ui-overlay-motion[data-state="open"] {
+    opacity: 0;
+  }
+}
+.ui-overlay-motion[data-state="closed"] {
+  opacity: 0;
+  pointer-events: none !important;
+  transition: opacity 140ms ease-in;
+  animation: reka-presence-exit 140ms linear;
+}
+
+.ui-dialog-motion {
+  opacity: 1;
+  transition: opacity 200ms var(--ease-out-expo, ease-out);
+}
+@starting-style {
+  .ui-dialog-motion[data-state="open"] {
+    opacity: 0;
+  }
+}
+.ui-dialog-motion[data-state="closed"] {
+  opacity: 0;
+  pointer-events: none !important;
+  transition: opacity 150ms ease-in;
+  animation: reka-presence-exit 150ms linear;
+}
+
+.ui-sheet-motion {
+  opacity: 1;
+  transition: opacity 200ms var(--ease-out-expo, ease-out);
+}
+@starting-style {
+  .ui-sheet-motion[data-state="open"] {
+    opacity: 0;
+  }
+}
+.ui-sheet-motion[data-state="closed"] {
+  opacity: 0;
+  pointer-events: none !important;
+  transition: opacity 160ms ease-in;
+  animation: reka-presence-exit 160ms linear;
+}
+
+.ui-popover-motion {
+  opacity: 1;
+  transition: opacity 140ms var(--ease-out-quart, ease-out);
+}
+@starting-style {
+  .ui-popover-motion[data-state="open"],
+  .ui-popover-motion[data-state="delayed-open"],
+  .ui-popover-motion[data-state="instant-open"] {
+    opacity: 0;
+  }
+}
+.ui-popover-motion[data-state="closed"] {
+  opacity: 0;
+  pointer-events: none !important;
+  transition: opacity 110ms ease-in;
+  animation: reka-presence-exit 110ms linear;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ui-dialog-motion {
+    transform: translateY(0) scale(1);
+    transition:
+      opacity 200ms var(--ease-out-expo, ease-out),
+      transform 220ms var(--ease-out-expo, ease-out);
+  }
+  @starting-style {
+    .ui-dialog-motion[data-state="open"] {
+      opacity: 0;
+      transform: translateY(14px) scale(0.96);
+    }
+  }
+  .ui-dialog-motion[data-state="closed"] {
+    transform: translateY(8px) scale(0.97);
+    transition:
+      opacity 150ms ease-in,
+      transform 150ms ease-in;
+  }
+
+  .ui-sheet-motion {
+    transform: translate3d(0, 0, 0);
+    transition:
+      opacity 200ms var(--ease-out-expo, ease-out),
+      transform 220ms var(--ease-out-expo, ease-out);
+  }
+  @starting-style {
+    .ui-sheet-motion[data-state="open"][data-side="left"] {
+      opacity: 0;
+      transform: translate3d(-2.5rem, 0, 0);
+    }
+    .ui-sheet-motion[data-state="open"][data-side="right"] {
+      opacity: 0;
+      transform: translate3d(2.5rem, 0, 0);
+    }
+    .ui-sheet-motion[data-state="open"][data-side="top"] {
+      opacity: 0;
+      transform: translate3d(0, -2.5rem, 0);
+    }
+    .ui-sheet-motion[data-state="open"][data-side="bottom"] {
+      opacity: 0;
+      transform: translate3d(0, 2.5rem, 0);
+    }
+  }
+  .ui-sheet-motion[data-state="closed"] {
+    transition:
+      opacity 160ms ease-in,
+      transform 160ms ease-in;
+  }
+  .ui-sheet-motion[data-state="closed"][data-side="left"] {
+    transform: translate3d(-2.5rem, 0, 0);
+  }
+  .ui-sheet-motion[data-state="closed"][data-side="right"] {
+    transform: translate3d(2.5rem, 0, 0);
+  }
+  .ui-sheet-motion[data-state="closed"][data-side="top"] {
+    transform: translate3d(0, -2.5rem, 0);
+  }
+  .ui-sheet-motion[data-state="closed"][data-side="bottom"] {
+    transform: translate3d(0, 2.5rem, 0);
+  }
+
+  .ui-popover-motion {
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+      opacity 140ms var(--ease-out-quart, ease-out),
+      transform 140ms var(--ease-out-quart, ease-out);
+  }
+  @starting-style {
+    .ui-popover-motion[data-state="open"],
+    .ui-popover-motion[data-state="delayed-open"],
+    .ui-popover-motion[data-state="instant-open"] {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    .ui-popover-motion[data-state="open"][data-side="bottom"],
+    .ui-popover-motion[data-state="delayed-open"][data-side="bottom"],
+    .ui-popover-motion[data-state="instant-open"][data-side="bottom"] {
+      transform: translate3d(0, -0.35rem, 0) scale(0.96);
+    }
+    .ui-popover-motion[data-state="open"][data-side="top"],
+    .ui-popover-motion[data-state="delayed-open"][data-side="top"],
+    .ui-popover-motion[data-state="instant-open"][data-side="top"] {
+      transform: translate3d(0, 0.35rem, 0) scale(0.96);
+    }
+    .ui-popover-motion[data-state="open"][data-side="left"],
+    .ui-popover-motion[data-state="delayed-open"][data-side="left"],
+    .ui-popover-motion[data-state="instant-open"][data-side="left"] {
+      transform: translate3d(0.35rem, 0, 0) scale(0.96);
+    }
+    .ui-popover-motion[data-state="open"][data-side="right"],
+    .ui-popover-motion[data-state="delayed-open"][data-side="right"],
+    .ui-popover-motion[data-state="instant-open"][data-side="right"] {
+      transform: translate3d(-0.35rem, 0, 0) scale(0.96);
+    }
+  }
+  .ui-popover-motion[data-state="closed"] {
+    transform: scale(0.96);
+    transition:
+      opacity 110ms ease-in,
+      transform 110ms ease-in;
+  }
+  .ui-popover-motion[data-state="closed"][data-side="bottom"] {
+    transform: translate3d(0, -0.35rem, 0) scale(0.96);
+  }
+  .ui-popover-motion[data-state="closed"][data-side="top"] {
+    transform: translate3d(0, 0.35rem, 0) scale(0.96);
+  }
+  .ui-popover-motion[data-state="closed"][data-side="left"] {
+    transform: translate3d(0.35rem, 0, 0) scale(0.96);
+  }
+  .ui-popover-motion[data-state="closed"][data-side="right"] {
+    transform: translate3d(-0.35rem, 0, 0) scale(0.96);
+  }
+}

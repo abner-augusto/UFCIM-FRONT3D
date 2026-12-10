@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { Bar } from 'vue-chartjs';
 import { useDarkMode } from '@/composables/useDarkMode';
 import { chartColors } from '@/lib/chartColors';
+import { truncateAxisLabel } from '@/utils/report-format';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -11,6 +12,7 @@ import {
   Title,
   Tooltip,
   Legend,
+  type TooltipItem,
 } from 'chart.js';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
@@ -25,8 +27,10 @@ const props = withDefaults(
       borderColor?: string;
     }>;
     title?: string;
+    subtitle?: string;
+    horizontal?: boolean;
   }>(),
-  { title: 'Reservas por Sala' },
+  { title: 'Reservas por Sala', subtitle: undefined, horizontal: false },
 );
 
 const { isDark } = useDarkMode();
@@ -46,27 +50,47 @@ const chartData = computed(() => {
   };
 });
 
+const wrapperHeight = computed(() =>
+  props.horizontal ? `${Math.max(220, props.labels.length * 32 + 64)}px` : '280px',
+);
+
+function buildScales(
+  horizontal: boolean,
+  c: ReturnType<typeof chartColors>,
+  formatCategory: (val: string | number, index: number) => string,
+) {
+  const valueAxis = { beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.mutedText } };
+  if (horizontal) {
+    return {
+      x: valueAxis,
+      y: { grid: { display: false }, ticks: { color: c.mutedText, callback: formatCategory } },
+    };
+  }
+  return {
+    y: valueAxis,
+    x: { grid: { display: false }, ticks: { color: c.mutedText, maxRotation: 45, callback: formatCategory } },
+  };
+}
+
 const chartOptions = computed(() => {
   void isDark.value;
   const c = chartColors();
+  const formatCategory = (_val: string | number, index: number) =>
+    truncateAxisLabel(props.labels[index] ?? '', 16);
   return {
     responsive: true,
     maintainAspectRatio: false,
-    scales: {
-      y: {
-        beginAtZero: true,
-        grid: { color: c.grid },
-        ticks: { color: c.mutedText },
-      },
-      x: {
-        grid: { display: false },
-        ticks: { color: c.mutedText },
-      },
-    },
+    indexAxis: (props.horizontal ? 'y' : 'x') as 'x' | 'y',
+    scales: buildScales(props.horizontal, c, formatCategory),
     plugins: {
-      legend: {
-        position: 'top' as const,
-        labels: { color: c.foreground },
+      legend: { position: 'top' as const, labels: { color: c.foreground } },
+      tooltip: {
+        callbacks: {
+          title: (items: TooltipItem<'bar'>[]) => {
+            const idx = items[0]?.dataIndex;
+            return idx != null ? (props.labels[idx] ?? '') : '';
+          },
+        },
       },
     },
   };
@@ -75,8 +99,11 @@ const chartOptions = computed(() => {
 
 <template>
   <div class="chart-container">
-    <h3 class="chart-title">{{ title }}</h3>
-    <div class="chart-wrapper">
+    <div class="chart-header">
+      <h3 class="chart-title">{{ title }}</h3>
+      <p v-if="subtitle" class="chart-subtitle">{{ subtitle }}</p>
+    </div>
+    <div class="chart-wrapper" :style="{ height: wrapperHeight }">
       <Bar v-if="labels.length" :data="chartData" :options="chartOptions" />
       <p v-else class="chart-empty">Nenhum dado disponível.</p>
     </div>
@@ -91,15 +118,25 @@ const chartOptions = computed(() => {
   padding: 1.25rem;
 }
 
+.chart-header {
+  margin-bottom: 1rem;
+}
+
 .chart-title {
-  margin: 0 0 1rem;
+  margin: 0;
   font-size: 1rem;
   font-weight: 600;
   color: var(--foreground);
 }
 
+.chart-subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.78rem;
+  color: var(--muted-foreground);
+}
+
 .chart-wrapper {
-  height: 280px;
+  min-height: 220px;
 }
 
 .chart-empty {

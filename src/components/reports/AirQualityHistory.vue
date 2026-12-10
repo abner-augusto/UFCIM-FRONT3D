@@ -23,7 +23,7 @@ import {
 } from 'chart.js';
 import { Download } from '@lucide/vue';
 import type { AirQualityHistoryPoint } from '@/types/air-quality';
-import { AIR_LEVEL_LABELS, AIR_METRICS, airLevel, levelStops, type AirLevel, type AirMetricKey } from '@/utils/air-quality';
+import { AIR_LEVEL_LABELS, AIR_METRICS, airLevel, buildHourlySlots, levelStops, type AirLevel, type AirMetricKey } from '@/utils/air-quality';
 import { airQualityCsv } from '@/utils/air-quality-csv';
 import { useDarkMode } from '@/composables/useDarkMode';
 import { chartColors } from '@/lib/chartColors';
@@ -49,7 +49,6 @@ function exportCsv() {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-const HOUR_MS = 60 * 60 * 1000;
 const PANELS: Array<{ key: AirMetricKey; reference?: { value: number; label: string }; note?: string }> = [
   { key: 'co2Ppm', reference: { value: 1000, label: '1000 ppm · ANVISA RE 9/2003' } },
   { key: 'pm25Ugm3', reference: { value: 15, label: '15 µg/m³ · OMS 2021' } },
@@ -60,19 +59,7 @@ const PANELS: Array<{ key: AirMetricKey; reference?: { value: number; label: str
   { key: 'humidityPct', note: 'faixa de conforto 40–65 % · ANVISA RE 9/2003' },
 ];
 
-/**
- * One slot per hour from the first to the last measured hour. Hours without a
- * sample stay null, so the line breaks instead of bridging a gap.
- */
-const hourly = computed(() => {
-  if (!props.points.length) return [];
-  const byHour = new Map(props.points.map((p) => [new Date(p.measuredAt).getTime(), p]));
-  const first = new Date(props.points[0].measuredAt).getTime();
-  const last = new Date(props.points[props.points.length - 1].measuredAt).getTime();
-  const slots: Array<{ at: number; point: AirQualityHistoryPoint | null }> = [];
-  for (let at = first; at <= last; at += HOUR_MS) slots.push({ at, point: byHour.get(at) ?? null });
-  return slots;
-});
+const hourly = computed(() => buildHourlySlots(props.points));
 
 const labels = computed(() =>
   hourly.value.map(({ at }) =>
@@ -108,13 +95,19 @@ function panelChart(panel: (typeof PANELS)[number]) {
   const metric = AIR_METRICS.find((m) => m.key === panel.key)!;
   const values = hourly.value.map(({ point }) => point?.[panel.key] ?? null);
 
+  const nonNullCount = values.reduce<number>((n, v) => (v !== null ? n + 1 : n), 0);
+
   const datasets: ChartDataset<'line', (number | null)[]>[] = [
     {
       label: metric.label,
       data: values,
       borderColor: (ctx: ScriptableContext<'line'>) => levelGradient(ctx.chart, panel.key, c.chart1),
       borderWidth: 2,
-      pointRadius: 0,
+      pointRadius: nonNullCount <= 1 ? 4 : 0,
+      pointBackgroundColor: (ctx: ScriptableContext<'line'>) => {
+        const level = airLevel(panel.key, ctx.raw as number | null);
+        return level === 'unknown' ? c.chart1 : c[LEVEL_COLOR[level]];
+      },
       pointHoverRadius: 5,
       pointHoverBorderColor: c.card,
       pointHoverBorderWidth: 2,
@@ -171,7 +164,7 @@ const panels = computed(() =>
     const metric = AIR_METRICS.find((m) => m.key === panel.key)!;
     const values = props.points.map((p) => p[panel.key]).filter((v): v is number => v != null);
     const average = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
-    const peak = values.length ? Math.max(...values) : null;
+    const peak = values.length ? values.reduce((max, v) => (v > max ? v : max), values[0]) : null;
     return { ...panel, metric, average, peak, chart: panelChart(panel) };
   }),
 );
@@ -261,8 +254,8 @@ const panels = computed(() =>
 .aqh__toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .aqh__actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .aqh__export { display: inline-flex; align-items: center; gap: 0.35rem; }
-.aqh__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.75rem; }
-.aqh__panel { padding: 0.75rem 0.85rem; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.aqh__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0.75rem; }
+.aqh__panel { min-width: 0; padding: 0.75rem 0.85rem; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
 .aqh__panel--wide { grid-column: 1 / -1; }
 .aqh__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem; margin-bottom: 0.25rem; }
 .aqh__head h3 { margin: 0; font-size: 0.88rem; font-weight: 600; color: var(--foreground); }
