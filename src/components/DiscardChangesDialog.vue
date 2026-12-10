@@ -4,7 +4,7 @@ import { useMediaQuery } from '@vueuse/core';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
-import { useCloseWatcher } from '@/composables/useCloseWatcher';
+import { useBackOverlay } from '@/composables/useBackOverlay';
 
 const props = defineProps<{
   open: boolean;
@@ -48,7 +48,7 @@ function handleDiscard() {
   emit('discard');
 }
 
-useCloseWatcher(() => props.open, handleKeep);
+useBackOverlay({ open: () => props.open, onBack: handleKeep });
 </script>
 
 <template>

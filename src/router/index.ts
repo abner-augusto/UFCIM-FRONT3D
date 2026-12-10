@@ -1,6 +1,7 @@
 import { nextTick } from 'vue';
 import { createRouter, createWebHashHistory } from 'vue-router';
 import { authGuard } from './guards';
+import { installOverlayBackGuard } from './overlay-back';
 import { focusPageHeading } from '@/utils/navigation-focus';
 import {
   CAN_VIEW_REPORTS,
@@ -150,8 +151,6 @@ const router = createRouter({
   ],
 });
 
-router.beforeEach(authGuard);
-
 router.afterEach(async (to, from, failure) => {
   if (failure) return;
   document.title = `${to.meta.title} · UFCIM`;
@@ -159,6 +158,9 @@ router.afterEach(async (to, from, failure) => {
   await nextTick();
   focusPageHeading();
 });
+
+installOverlayBackGuard(router);
+router.beforeEach(authGuard);
 
 export default router;
 

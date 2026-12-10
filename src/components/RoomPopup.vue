@@ -101,10 +101,16 @@ const {
   canClose,
   isDesktop,
   open: () => props.open ?? true,
+  historyBack: false,
   onDiscard: () => {
     clearSelection();
     emit('close');
   },
+});
+
+defineExpose({
+  isDirty: hasUserSelection,
+  requestClose,
 });
 
 const actionReserveRangeBookable = computed(() => loadingAvailability.value || reserveRangeBookable.value);

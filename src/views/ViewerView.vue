@@ -22,6 +22,8 @@ import { getBlockingReason } from '@/utils/blockings';
 import { normalizeBlockKey } from '@/utils/space-labels';
 import { useDarkMode } from '@/composables/useDarkMode';
 import { useViewerTestHarness } from '@/composables/useViewerTestHarness';
+import { useViewerSpaceHistory } from '@/composables/useViewerSpaceHistory';
+import { useBackOverlay } from '@/composables/useBackOverlay';
 import type { PeriodKey } from '@/composables/usePinAvailability';
 import { TIME_SLOT_RANGES, type Blocking } from '@/types/reservation';
 import { logger } from '@/utils/logger';
@@ -42,6 +44,7 @@ const {
 } = useDateTimeFilter();
 
 const viewerRef = ref<InstanceType<typeof ThreeViewer> | null>(null);
+const roomPopupRef = ref<InstanceType<typeof RoomPopup> | null>(null);
 const selectedSpace = ref<Space | null>(null);
 const showPopup = ref(false);
 // Keeps the RoomPopup mounted long enough to play its exit animation: closing
@@ -234,24 +237,21 @@ const handleViewerReady = () => {
   viewerError.value = false;
   viewerRef.value?.setInteractive(!viewerOverlayOpen.value);
   viewerRef.value?.setThemeMode(isDark.value);
-  if (spacesLoaded.value) {
-    applyPinColors();
-  }
+  if (spacesLoaded.value) applyPinColors();
   maybeOpenQuerySpace();
 };
 
-// Deep-link support: `?space=<modelId>` (e.g. from a maintenance report) focuses
-// the matching pin and opens its popup once both the engine and spaces are ready.
-let querySpaceHandled = false;
-function maybeOpenQuerySpace() {
-  if (querySpaceHandled) return;
-  if (!viewerReady.value || !spacesLoaded.value) return;
-  const modelId = route.query.space;
-  if (typeof modelId !== 'string' || !modelId) return;
-  if (!spacesByModelId.has(modelId)) return;
-  querySpaceHandled = true;
-  viewerRef.value?.navigateToPin(modelId);
-}
+const { maybeOpenQuerySpace, syncOpenSpace, syncCloseSpace, morphSpaceToTray } = useViewerSpaceHistory({
+  ready: () => viewerReady.value && spacesLoaded.value,
+  hasSpace: (modelId) => spacesByModelId.has(modelId),
+  isPopupOpen: () => showPopup.value,
+  isPopupDirty: () => Boolean(roomPopupRef.value?.isDirty),
+  requestPopupClose: () => roomPopupRef.value?.requestClose(),
+  openByModelId: (modelId) => viewerRef.value?.navigateToPin(modelId),
+  closePopupLocal,
+});
+
+useBackOverlay({ open: fullscreen, onBack: () => onFullscreenToggle(false) });
 
 watch([selectedDate, selectedPeriod], () => {
   applyPinColors();
@@ -266,6 +266,11 @@ watch(viewerOverlayOpen, (open) => {
 }, { immediate: true });
 
 watch(isDark, (dark) => viewerRef.value?.setThemeMode(dark), { immediate: true });
+
+const onBuildingChanged = ((e: CustomEvent) => {
+  activeBuildingId.value = e.detail?.buildingID ?? null;
+  updateBlockHeatmap();
+}) as EventListener;
 
 onMounted(async () => {
   mql.addEventListener('change', onResize);
@@ -287,15 +292,12 @@ onMounted(async () => {
     maybeOpenQuerySpace();
   }
 
-  // Listen for building changes
-  window.addEventListener('ufcim:building-changed', ((e: CustomEvent) => {
-    activeBuildingId.value = e.detail?.buildingID ?? null;
-    updateBlockHeatmap();
-  }) as EventListener);
+  window.addEventListener('ufcim:building-changed', onBuildingChanged);
 });
 
 onUnmounted(() => {
   mql.removeEventListener('change', onResize);
+  window.removeEventListener('ufcim:building-changed', onBuildingChanged);
   if (popupUnmountTimer) clearTimeout(popupUnmountTimer);
 });
 
@@ -311,6 +313,7 @@ async function handlePinClick(detail: { pinId: string; displayName: string; buil
   recordViewerSubject(summarySpace);
   showPopup.value = true;
   searchSheetOpen.value = false;
+  syncOpenSpace(detail.pinId);
   try {
     const detailedSpace = await api.getSpace(auth.token, summarySpace.id);
     if (seq !== popupDetailSeq || !showPopup.value) return;
@@ -327,7 +330,7 @@ async function handlePinClick(detail: { pinId: string; displayName: string; buil
 // navigating to the 'reservation' route (which other entry points still use).
 // The popup is closed so the tray overlays the room context, carrying the
 // user's chosen date + range so the schedule step opens pre-filled.
-function handleReserve(range: { startTime: string; endTime: string }) {
+async function handleReserve(range: { startTime: string; endTime: string }) {
   if (!selectedSpace.value) return;
   reservationTrayContext.value = {
     spaceId: selectedSpace.value.id,
@@ -340,8 +343,9 @@ function handleReserve(range: { startTime: string; endTime: string }) {
       endTime: range.endTime,
     },
   };
+  closePopupLocal();
+  await morphSpaceToTray();
   reservationTrayOpen.value = true;
-  closePopup();
 }
 
 function handleReservationBackToMap() {
@@ -351,7 +355,7 @@ function handleReservationBackToMap() {
   void applyPinColors();
 }
 
-function handleBlock() {
+async function handleBlock() {
   if (!selectedSpace.value) return;
   blockingTrayContext.value = {
     spaceId: selectedSpace.value.id,
@@ -359,8 +363,9 @@ function handleBlock() {
     modelId: selectedSpace.value.modelId ?? null,
     initialDate: selectedDate.value,
   };
+  closePopupLocal();
+  await morphSpaceToTray();
   blockingTrayOpen.value = true;
-  closePopup();
 }
 
 function handleBlockingBackToMap() {
@@ -368,14 +373,10 @@ function handleBlockingBackToMap() {
   void applyPinColors();
 }
 
-function closePopup() {
+function closePopupLocal() {
   popupDetailSeq += 1;
   popupStateSeq += 1;
   showPopup.value = false;
-  // Let the Dialog/Drawer animate out before we unmount it (clearing the space
-  // removes the `v-if`). Must outlast the slowest exit: the mobile vaul drawer's
-  // 0.5s close slide (the desktop dialog's is ~0.18s). Cancelled if a new pin is
-  // opened in the meantime.
   if (popupUnmountTimer) clearTimeout(popupUnmountTimer);
   popupUnmountTimer = setTimeout(() => {
     selectedSpace.value = null;
@@ -385,6 +386,17 @@ function closePopup() {
   popupReserveDisabledReason.value = null;
   popupBlockingReason.value = null;
   popupReservationStateLoading.value = false;
+}
+
+function closePopup() {
+  closePopupLocal();
+  syncCloseSpace();
+}
+
+function handleSearchSelect(modelId: string) {
+  searchSheetOpen.value = false;
+  syncOpenSpace(modelId);
+  viewerRef.value?.navigateToPin(modelId);
 }
 
 // Dev-only: expose programmatic viewer control on window.__ufcimViewer so
@@ -486,11 +498,12 @@ useViewerTestHarness({
       :open="searchSheetOpen"
       :spaces="spaces"
       @close="searchSheetOpen = false"
-      @select="(modelId) => { viewerRef?.navigateToPin(modelId); searchSheetOpen = false; }"
+      @select="handleSearchSelect"
     />
 
     <RoomPopup
       v-if="selectedSpace"
+      ref="roomPopupRef"
       :open="showPopup"
       :space="selectedSpace"
       :selected-date="selectedDate"

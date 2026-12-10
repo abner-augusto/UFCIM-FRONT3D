@@ -4,6 +4,7 @@ import StatefulActionButton, { type ActionStatus } from '@/components/StatefulAc
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
+import { useBackOverlay } from '@/composables/useBackOverlay';
 
 export type CancelReservationStatus = ActionStatus;
 
@@ -68,6 +69,8 @@ function handleConfirm() {
   if (isLocked.value) return;
   emit('confirm');
 }
+
+useBackOverlay({ open: () => props.open, onBack: handleKeep });
 </script>
 
 <template>

@@ -2,12 +2,14 @@
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { campuses } from '@/data/campuses';
+import { useSafeBack } from '@/composables/useSafeBack';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
 const route = useRoute();
 const router = useRouter();
+const goBack = useSafeBack({ name: 'campus-select' });
 
 const campusId = route.params.campusId as string;
 const campus = computed(() => campuses.find(c => c.id === campusId));
@@ -21,7 +23,7 @@ function handleSelect(_deptId: string) {
 <template>
   <div class="mx-auto max-w-[900px] px-4 py-8">
     <div class="mb-8 flex items-start gap-4">
-      <Button variant="ghost" class="text-primary mt-1 px-0 whitespace-nowrap" @click="router.back()">← Voltar</Button>
+      <Button variant="ghost" class="text-primary mt-1 px-0 whitespace-nowrap" @click="goBack">← Voltar</Button>
       <div>
         <h1 class="mb-1 text-2xl font-semibold">{{ campus?.name }}</h1>
         <p class="text-muted-foreground m-0 text-sm">Selecione a unidade para visualizar e reservar espaços</p>

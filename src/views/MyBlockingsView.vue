@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { useSafeBack } from '@/composables/useSafeBack';
 import { useAuthStore } from '@/stores/auth';
 import { api } from '@/services/api';
 import type { Blocking } from '@/types/reservation';
@@ -13,6 +14,7 @@ import { blockValue } from '@/utils/space-labels';
 import { groupBlockings, type BlockingGroup } from '@/utils/blockings';
 
 const router = useRouter();
+const goBack = useSafeBack();
 const auth = useAuthStore();
 const { canBlock } = usePermissions();
 
@@ -73,7 +75,7 @@ function spaceOf(g: BlockingGroup) {
 <template>
   <div class="my-blockings-view">
     <div class="view-header">
-      <Button variant="ghost" class="text-primary px-0" @click="router.back()">← Voltar</Button>
+      <Button variant="ghost" class="text-primary px-0" @click="goBack">← Voltar</Button>
       <h1>Meus Bloqueios</h1>
     </div>
 

@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { useCampusStore } from '@/stores/campus';
 import { usePermissions } from '@/composables/usePermissions';
-import { useCloseWatcher } from '@/composables/useCloseWatcher';
+import { useBackOverlay } from '@/composables/useBackOverlay';
 import { useInstallPrompt } from '@/composables/useInstallPrompt';
 import { Building2, Search, Calendar, ClipboardList, ScrollText, Ban, BarChart3, Wrench, History, Bell, User, Download } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
@@ -55,7 +55,7 @@ function handleOpenChange(open: boolean) {
   if (!open) emit('close');
 }
 
-useCloseWatcher(() => props.open, () => emit('close'));
+useBackOverlay({ open: () => props.open, onBack: () => emit('close') });
 
 function handleInstall() {
   emit('close');

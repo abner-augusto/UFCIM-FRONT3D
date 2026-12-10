@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { useSafeBack } from '@/composables/useSafeBack';
 import { useAuthStore } from '@/stores/auth';
 import { api, ApiError } from '@/services/api';
 import type { EquipmentReport } from '@/types/equipment-report';
@@ -18,6 +19,7 @@ import { roomLabel, blockLabel } from '@/utils/space-labels';
 import StatusBadge, { type StatusBadgeVariant } from '@/components/StatusBadge.vue';
 
 const router = useRouter();
+const goBack = useSafeBack();
 const auth = useAuthStore();
 const { canManageEquipment } = usePermissions();
 
@@ -190,7 +192,7 @@ const blockingReason = computed(() =>
 <template>
   <div class="maint-reports-view">
     <div class="view-header">
-      <Button variant="ghost" class="text-primary px-0" @click="router.back()">← Voltar</Button>
+      <Button variant="ghost" class="text-primary px-0" @click="goBack">← Voltar</Button>
       <h1>Chamados de Manutenção</h1>
     </div>
 

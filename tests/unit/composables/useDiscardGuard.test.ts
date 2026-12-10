@@ -123,4 +123,30 @@ describe('useDiscardGuard', () => {
 
     scope.stop();
   });
+
+  it('delegates browser Back to onStepBack before closing and marks v-if dialogs closed synchronously', async () => {
+    const overlayBack = await import('@/router/overlay-back');
+    const regSpy = vi.spyOn(overlayBack, 'registerOverlayBack');
+    const stepBack = vi.fn(() => true);
+    const onDiscard = vi.fn();
+
+    const scope = effectScope();
+    scope.run(() => useDiscardGuard({ isDirty: false, onStepBack: stepBack, onDiscard }));
+
+    expect(regSpy).toHaveBeenCalledTimes(1);
+    const entry = regSpy.mock.calls[0][0];
+
+    entry.onBack();
+    expect(stepBack).toHaveBeenCalledTimes(1);
+    expect(onDiscard).not.toHaveBeenCalled();
+    expect(entry.isOpen()).toBe(true);
+
+    stepBack.mockReturnValue(false);
+    entry.onBack();
+    expect(onDiscard).toHaveBeenCalledTimes(1);
+    expect(entry.isOpen()).toBe(false);
+
+    scope.stop();
+    regSpy.mockRestore();
+  });
 });

@@ -1,5 +1,5 @@
 import { computed, ref, toValue, watch, type MaybeRefOrGetter } from 'vue';
-import { useCloseWatcher } from '@/composables/useCloseWatcher';
+import { useBackOverlay } from '@/composables/useBackOverlay';
 
 export interface UseDiscardGuardOptions {
   isDirty: MaybeRefOrGetter<boolean>;
@@ -7,11 +7,14 @@ export interface UseDiscardGuardOptions {
   canClose?: MaybeRefOrGetter<boolean>;
   open?: MaybeRefOrGetter<boolean>;
   isDesktop?: MaybeRefOrGetter<boolean>;
+  historyBack?: boolean;
+  onStepBack?: () => boolean;
   onDiscard: () => void;
 }
 
 export function useDiscardGuard(options: UseDiscardGuardOptions) {
   const discardDialogOpen = ref(false);
+  const dismissed = ref(false);
 
   const locked = () => Boolean(toValue(options.isLocked));
   const closable = () => (options.canClose === undefined ? true : Boolean(toValue(options.canClose)));
@@ -21,7 +24,8 @@ export function useDiscardGuard(options: UseDiscardGuardOptions) {
     watch(
       () => Boolean(toValue(options.open)),
       (isOpen) => {
-        if (!isOpen) discardDialogOpen.value = false;
+        if (isOpen) dismissed.value = false;
+        else discardDialogOpen.value = false;
       },
     );
   }
@@ -31,13 +35,18 @@ export function useDiscardGuard(options: UseDiscardGuardOptions) {
     toValue(options.isDesktop) ? {} : { dismissible: drawerDismissible.value },
   );
 
+  function finishDiscard() {
+    if (options.open === undefined) dismissed.value = true;
+    options.onDiscard();
+  }
+
   function requestClose() {
     if (locked() || !closable()) return;
     if (dirty()) {
       discardDialogOpen.value = true;
       return;
     }
-    options.onDiscard();
+    finishDiscard();
   }
 
   function handleOpenChange(nextOpen: boolean) {
@@ -57,16 +66,29 @@ export function useDiscardGuard(options: UseDiscardGuardOptions) {
 
   function confirmDiscard() {
     discardDialogOpen.value = false;
-    options.onDiscard();
+    finishDiscard();
   }
 
   function keepEditing() {
     discardDialogOpen.value = false;
   }
 
-  const isOverlayOpen = () => (options.open === undefined ? true : Boolean(toValue(options.open)));
+  function handleHistoryBack() {
+    if (locked() || !closable()) return;
+    if (options.onStepBack?.()) return;
+    requestClose();
+  }
+
+  const isOverlayOpen = () => (options.open === undefined ? !dismissed.value : Boolean(toValue(options.open)));
   const shouldWatchClose = () => isOverlayOpen() && !discardDialogOpen.value && closable();
-  useCloseWatcher(shouldWatchClose, requestClose);
+
+  useBackOverlay({
+    open: isOverlayOpen,
+    onBack: handleHistoryBack,
+    closeWatcherOpen: shouldWatchClose,
+    onCloseWatcher: requestClose,
+    history: options.historyBack ?? true,
+  });
 
   return {
     discardDialogOpen,

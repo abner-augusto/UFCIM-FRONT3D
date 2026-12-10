@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { useSafeBack } from '@/composables/useSafeBack';
 import { useAuthStore } from '@/stores/auth';
 import { useReservationStore } from '@/stores/reservation';
 import { api, ApiError } from '@/services/api';
@@ -10,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import StatefulActionButton, { type ActionStatus } from '@/components/StatefulActionButton.vue';
 
 const router = useRouter();
+const goBack = useSafeBack();
 const auth = useAuthStore();
 const reservationStore = useReservationStore();
 
@@ -85,7 +87,7 @@ function handleNewReservation() {
 <template>
   <div class="mx-auto max-w-[540px] px-4 py-6">
     <div class="mb-6 flex items-center gap-4">
-      <Button v-if="confirmStatus !== 'success'" variant="ghost" class="text-primary px-0" @click="router.back()">← Voltar</Button>
+      <Button v-if="confirmStatus !== 'success'" variant="ghost" class="text-primary px-0" @click="goBack">← Voltar</Button>
       <h1 class="m-0 text-xl font-semibold">
         {{ confirmStatus === 'success' ? 'Reserva confirmada' : 'Confirmar Reserva' }}
       </h1>

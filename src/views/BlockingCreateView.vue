@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useSafeBack } from '@/composables/useSafeBack';
 import { useAuthStore } from '@/stores/auth';
 import { useCampusStore } from '@/stores/campus';
 import { api } from '@/services/api';
@@ -13,6 +14,7 @@ import BlockingForm, { type BlockingPayload } from '@/components/BlockingForm.vu
 
 const route = useRoute();
 const router = useRouter();
+const goBack = useSafeBack();
 const auth = useAuthStore();
 const campusStore = useCampusStore();
 const { canBlock } = usePermissions();
@@ -84,7 +86,7 @@ function handleBackToMap() {
 <template>
   <div class="blocking-create-view">
     <div class="view-header">
-      <Button variant="ghost" class="back-btn" @click="router.back()">← Voltar</Button>
+      <Button variant="ghost" class="back-btn" @click="goBack">← Voltar</Button>
       <h1>Bloquear Espaço</h1>
     </div>
 

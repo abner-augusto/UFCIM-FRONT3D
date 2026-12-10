@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { SlidersHorizontalIcon, XIcon } from '@lucide/vue';
 import { useAuthStore } from '@/stores/auth';
+import { useSafeBack } from '@/composables/useSafeBack';
 import { campuses } from '@/data/campuses';
 import { SPACE_TYPE_LABELS } from '@/types/space';
 import { useSpaceBrowser } from '@/composables/useSpaceBrowser';
@@ -22,10 +23,10 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const route = useRoute();
-const router = useRouter();
 const auth = useAuthStore();
 
 const campusId = route.params.campusId as string;
+const goBack = useSafeBack({ name: 'viewer', params: { campusId } });
 const campusFilter = campuses.find((c) => c.id === campusId)?.shortName ?? campusId;
 
 const {
@@ -163,7 +164,7 @@ onMounted(async () => {
     <div class="sticky-header">
       <!-- Header -->
       <div class="mb-5 flex items-center gap-4">
-        <Button variant="ghost" class="text-primary px-0" @click="router.back()">← Voltar</Button>
+        <Button variant="ghost" class="text-primary px-0" @click="goBack">← Voltar</Button>
         <h1 class="m-0 text-xl font-semibold">Buscar Espaços</h1>
       </div>
 
