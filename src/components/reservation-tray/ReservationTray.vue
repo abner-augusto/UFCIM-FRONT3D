@@ -199,7 +199,14 @@ onUnmounted(() => {
 });
 
 function closeTray() {
+  if (currentStep.value === 'success') emit('back-to-map');
   emit('update:open', false);
+}
+
+function handleStepBack() {
+  if (reservationMode.value !== 'single' || !canGoBack.value || confirmStatus.value === 'success') return false;
+  back();
+  return true;
 }
 
 const isLocked = computed(() => confirmStatus.value === 'submitting' || (reservationMode.value === 'recurring' && recurringState.value.locked));
@@ -209,7 +216,7 @@ const isDirty = computed(() => isReservationTrayDirty({
   currentStep: currentStep.value, baselineSchedule: baselineSchedule.value, selectedSchedule: selectedSchedule.value,
   selectedPurpose: selectedPurpose.value, selectedRequester: selectedRequester.value,
 }));
-const guard = useDiscardGuard({ isDirty, isLocked, isDesktop, open: () => props.open, onDiscard: closeTray });
+const guard = useDiscardGuard({ isDirty, isLocked, isDesktop, open: () => props.open, onStepBack: handleStepBack, onDiscard: closeTray });
 
 function next() {
   if (!canGoNext.value) return;
@@ -315,10 +322,6 @@ function handleViewReservations(id: string) {
 }
 
 function handleBackToMap() {
-  emit('back-to-map');
-  // From the maquete the tray overlays the model, so closing is enough. From
-  // another surface (e.g. the space browser) deep-link into the viewer focused
-  // on this pin so the button actually reaches the maquete.
   if (!onViewer.value && props.modelId) {
     void router.push({
       name: 'viewer',

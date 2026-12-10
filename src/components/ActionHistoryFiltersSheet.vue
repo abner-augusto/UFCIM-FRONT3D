@@ -6,6 +6,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
 import AppDateField from '@/components/AppDateField.vue';
+import { useBackOverlay } from '@/composables/useBackOverlay';
 import type { SelectOption } from '@/utils/unit-reservations';
 
 defineProps<{
@@ -23,6 +24,7 @@ const from = defineModel<string | null>('from', { required: true });
 const until = defineModel<string | null>('until', { required: true });
 
 const isDesktop = useMediaQuery('(min-width: 768px)');
+useBackOverlay({ open, onBack: () => { open.value = false; } });
 </script>
 
 <template>

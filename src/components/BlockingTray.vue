@@ -57,6 +57,7 @@ watch(() => props.open, (open, wasOpen) => {
 });
 
 function closeTray() {
+  if (submitStatus.value === 'success') emit('back-to-map');
   emit('update:open', false);
 }
 
@@ -100,7 +101,6 @@ function handleViewBlockings() {
 }
 
 function handleBackToMap() {
-  emit('back-to-map');
   if (!onViewer.value && props.modelId) {
     void router.push({
       name: 'viewer',

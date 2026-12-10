@@ -2,6 +2,7 @@
 import { ref, watch, onMounted, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { Thermometer } from '@lucide/vue';
+import { useSafeBack } from '@/composables/useSafeBack';
 import { useAuthStore } from '@/stores/auth';
 import { useReservationStore } from '@/stores/reservation';
 import { api } from '@/services/api';
@@ -25,6 +26,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 
 const route = useRoute();
 const router = useRouter();
+const goBack = useSafeBack();
 const auth = useAuthStore();
 const reservationStore = useReservationStore();
 
@@ -224,7 +226,7 @@ function handleContinue() {
 <template>
   <div class="reservation-view">
     <div class="reservation-header">
-      <Button variant="ghost" class="back-btn" @click="router.back()">← Voltar</Button>
+      <Button variant="ghost" class="back-btn" @click="goBack">← Voltar</Button>
       <h1>Fazer Reserva</h1>
     </div>
 

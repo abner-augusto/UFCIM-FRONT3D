@@ -6,6 +6,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
 import AppDateField from '@/components/AppDateField.vue';
+import { useBackOverlay } from '@/composables/useBackOverlay';
 import type { ReservationStatusFilter } from '@/utils/my-reservations';
 import type { SelectOption } from '@/utils/unit-reservations';
 
@@ -26,6 +27,7 @@ const status = defineModel<ReservationStatusFilter>('status', { required: true }
 const createdBy = defineModel<string | null>('createdBy', { required: true });
 
 const isDesktop = useMediaQuery('(min-width: 768px)');
+useBackOverlay({ open, onBack: () => { open.value = false; } });
 </script>
 
 <template>

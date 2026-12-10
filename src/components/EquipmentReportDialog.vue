@@ -193,13 +193,9 @@ async function submitReport() {
 }
 
 const isDirty = computed(() => !loading.value && !success.value && (severity.value !== null || description.value !== ''));
-const {
-  discardDialogOpen,
-  handleOpenChange,
-  handleOutsideDismiss,
-  confirmDiscard,
-  keepEditing,
-} = useDiscardGuard({ isDirty, isLocked: loading, onDiscard: () => emit('close') });
+const handleStepBack = () => (!loading.value && !success.value && canGoBack.value ? (goBack(), true) : false);
+const { discardDialogOpen, handleOpenChange, handleOutsideDismiss, confirmDiscard, keepEditing } =
+  useDiscardGuard({ isDirty, isLocked: loading, onStepBack: handleStepBack, onDiscard: () => emit('close') });
 </script>
 
 <template>

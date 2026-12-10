@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import { useSafeBack } from '@/composables/useSafeBack';
 import { api } from '@/services/api';
 import type { SpaceReportData } from '@/types/report';
 import type { Summary } from '@/types/report';
@@ -21,22 +22,17 @@ import { airQualityCsvFileName } from '@/utils/air-quality-csv';
 import { CAN_EXPORT_SENSOR_DATA, hasRole } from '@/utils/roles';
 
 const route = useRoute();
-const router = useRouter();
 const auth = useAuthStore();
 
 const spaceId = route.params.spaceId as string;
 
-// When opened from a viewer pin, return to that pin's popup instead of a generic
-// viewer reload (RoomPopup passes fromCampus + fromModel; see goToReport).
-function goBack() {
+const goBack = useSafeBack(() => {
   const fromCampus = route.query.fromCampus as string | undefined;
   const fromModel = route.query.fromModel as string | undefined;
-  if (fromCampus && fromModel) {
-    router.push({ name: 'viewer', params: { campusId: fromCampus }, query: { space: fromModel } });
-    return;
-  }
-  router.back();
-}
+  return fromCampus && fromModel
+    ? { name: 'viewer', params: { campusId: fromCampus }, query: { space: fromModel } }
+    : null;
+});
 const report = ref<SpaceReportData | null>(null);
 const loading = ref(false);
 const errorMsg = ref<string | null>(null);

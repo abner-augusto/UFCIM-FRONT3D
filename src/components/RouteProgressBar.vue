@@ -69,7 +69,8 @@ let unregisterAfter: (() => void) | null = null;
 let unregisterError: (() => void) | null = null;
 
 onMounted(() => {
-  unregisterBefore = router.beforeEach(() => {
+  unregisterBefore = router.beforeEach((to, from) => {
+    if (to.path === from.path) return;
     begin();
   });
   // afterEach fires on completed AND failed/cancelled navigations, so the bar

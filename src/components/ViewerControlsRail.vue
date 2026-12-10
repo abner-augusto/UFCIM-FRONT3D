@@ -7,6 +7,7 @@ import { formatShortDate, createDateChips } from '@/composables/useDateTimeFilte
 import { Building2, Search, Maximize, Calendar } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useBackOverlay } from '@/composables/useBackOverlay';
 
 interface Building {
   id: string;
@@ -65,6 +66,8 @@ function focusOnOpen(open: Ref<boolean>, options: Ref<HTMLElement | null>) {
 
 focusOnOpen(dateTimePopoverOpen, dateOptionsRef);
 focusOnOpen(buildingPopoverOpen, buildingOptionsRef);
+useBackOverlay({ open: dateTimePopoverOpen, onBack: () => { dateTimePopoverOpen.value = false; } });
+useBackOverlay({ open: buildingPopoverOpen, onBack: () => { buildingPopoverOpen.value = false; } });
 
 const rangeOf = (key: PeriodKey) => `${TIME_SLOT_RANGES[key].startTime.slice(0, 2)}h–${TIME_SLOT_RANGES[key].endTime.slice(0, 2)}h`;
 

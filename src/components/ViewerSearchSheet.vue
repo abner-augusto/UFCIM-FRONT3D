@@ -3,7 +3,7 @@ import { ref, computed, watch, nextTick } from 'vue';
 import type { Space } from '@/types/space';
 import { SPACE_TYPE_LABELS } from '@/types/space';
 import { blockLabel } from '@/utils/space-labels';
-import { useCloseWatcher } from '@/composables/useCloseWatcher';
+import { useBackOverlay } from '@/composables/useBackOverlay';
 
 const props = defineProps<{
   open: boolean;
@@ -51,7 +51,7 @@ watch(() => props.open, async (open) => {
   }
 });
 
-useCloseWatcher(() => props.open, () => emit('close'));
+useBackOverlay({ open: () => props.open, onBack: () => emit('close') });
 
 function select(space: Space) {
   if (!space.modelId) return;

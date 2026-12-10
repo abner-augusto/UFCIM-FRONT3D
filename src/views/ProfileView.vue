@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { Check, X, Download } from '@lucide/vue';
 import { useAuthStore } from '@/stores/auth';
+import { useSafeBack } from '@/composables/useSafeBack';
 import { api } from '@/services/api';
 import { capabilitiesFor, roleSummary, whoHasCapability } from '@/utils/permissions';
 import { useInstallPrompt } from '@/composables/useInstallPrompt';
@@ -11,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const router = useRouter();
+const goBack = useSafeBack();
 const auth = useAuthStore();
 const { canInstall, install } = useInstallPrompt();
 
@@ -58,7 +60,7 @@ function handleLogout() {
 <template>
   <div class="mx-auto max-w-[540px] px-4 py-6 supports-[min-height:100dvh]:min-h-dvh">
     <div class="mb-6 flex items-center gap-4">
-      <Button variant="ghost" class="text-primary px-0" @click="router.back()">← Voltar</Button>
+      <Button variant="ghost" class="text-primary px-0" @click="goBack">← Voltar</Button>
       <h1 class="m-0 text-xl font-semibold">Meu Perfil</h1>
     </div>
 
