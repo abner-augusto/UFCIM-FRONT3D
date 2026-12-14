@@ -28,6 +28,57 @@ As versões exatas ficam em `package.json` e `package-lock.json`.
 
 ## Arquitetura
 
+```mermaid
+flowchart LR
+  user(["Navegador / PWA"])
+
+  subgraph pages["Cloudflare Pages"]
+    worker["public/_worker.js<br/>proxy + cabeçalhos"]
+    sw["Service worker<br/>NetworkFirst 60 s"]
+    assets["public/assets/models<br/>manifest.json + GLBs"]
+  end
+
+  subgraph spa["SPA Vue 3"]
+    router["router/index.ts<br/>hash history, guards por papel"]
+    views["views/*<br/>rotas lazy"]
+    stores["stores Pinia<br/>auth, campus, reserva, interação"]
+    composables["composables<br/>disponibilidade, detalhes de sala"]
+    roles["utils/roles.ts<br/>permissões de UI"]
+    api["services/api.ts<br/>cliente tipado único"]
+    bridge["ThreeViewer.vue<br/>ponte Vue ↔ motor"]
+  end
+
+  subgraph engine["Motor 3D · src/three (JS puro)"]
+    app3d["App.js"]
+    models["ModelManager<br/>GLBs + pins"]
+    interaction["InteractionManager<br/>sprites + raycast"]
+    camera["CameraManager"]
+  end
+
+  backend[["UFCIM Backend<br/>ufcim-backend-proto"]]
+
+  user --> worker
+  user --> sw
+  worker --> router
+  router --> views
+  views --> stores
+  views --> composables
+  views --> roles
+  stores --> api
+  composables --> api
+  views --> bridge
+  bridge --> app3d
+  app3d --> models
+  app3d --> interaction
+  app3d --> camera
+  models --> assets
+  interaction -- "pin-click (id = modelId)" --> bridge
+  api -- "/api/v1, /auth" --> worker
+  worker -- "proxy" --> backend
+```
+
+O nó **UFCIM Backend** é a API em [ufcim-backend-proto](https://github.com/abner-augusto/ufcim-backend-proto); a arquitetura dele está no README daquele repositório.
+
 O frontend Vue e o motor 3D são deliberadamente separados:
 
 ```text
