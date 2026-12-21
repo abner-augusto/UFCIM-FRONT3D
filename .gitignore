@@ -17,6 +17,9 @@
 # Local-only design mockups (static style explorations, not shipped)
 /mockups/
 
+# Local scratch: QA evidence and verify runs, never shipped
+/.scratch/
+
 # Logs
 logs
 *.log
